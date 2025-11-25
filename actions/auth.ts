@@ -274,7 +274,8 @@ export async function resetPassword(formData: FormData, code: string) {
     if (error) {
         return { status: error?.message };
     }
-    return { status: "success" };
+    await supabase.auth.signOut();
+    return { status: "success" }
 }
 
 export async function handleUpdateUsername(formData: FormData) {
@@ -604,9 +605,9 @@ function createSlug(name: string): string {
 }
 
 const LIKE_SCORE = 5;
-const DISLIKE_SCORE = -15; // Harus sangat signifikan
+const DISLIKE_SCORE = -15;
 const HISTORY_SCORE_PER_ANIME_GENRE = 1;
-const MAX_HISTORY_SCORE_PER_GENRE = 5; // Batas poin dari history
+const MAX_HISTORY_SCORE_PER_GENRE = 10;
 
 /**
  * Menghitung skor preferensi genre untuk pengguna berdasarkan
@@ -623,19 +624,17 @@ export async function calculateAndSaveUserProfile(userId: string) {
         return { status: "error", message: "User ID is required." };
     }
 
-    const supabaseAdmin = createServerAdmin(
+    // Inisialisasi Client Admin (Bypass RLS)
+    const supabase = createServerAdmin(
         process.env.NEXT_PUBLIC_SUPABASE_URL!,
         process.env.SUPABASE_SERVICE_ROLE_KEY!
     );
 
-    // Gunakan client admin untuk akses data (atau client RLS jika policy memungkinkan)
-    const supabase = supabaseAdmin;
-
-    // Objek untuk menyimpan skor genre
-    const genreScores: { [key: number]: number } = {};
+    // Objek untuk menyimpan skor genre MENTAH
+    const rawGenreScores: { [key: number]: number } = {};
 
     try {
-        // --- Langkah 1: Ambil Preferences (Like/Dislike Eksplisit) ---
+        // --- Langkah 1: Ambil Preferences ---
         const { data: preferences, error: prefError } = await supabase
             .from('preference')
             .select('genre_id, type')
@@ -643,75 +642,112 @@ export async function calculateAndSaveUserProfile(userId: string) {
 
         if (prefError) throw prefError;
 
-        // Proses preferences
         preferences?.forEach(pref => {
             if (pref.type === 'like') {
-                genreScores[pref.genre_id] = (genreScores[pref.genre_id] || 0) + LIKE_SCORE;
+                rawGenreScores[pref.genre_id] = (rawGenreScores[pref.genre_id] || 0) + LIKE_SCORE;
             } else if (pref.type === 'dislike') {
-                genreScores[pref.genre_id] = (genreScores[pref.genre_id] || 0) + DISLIKE_SCORE;
+                rawGenreScores[pref.genre_id] = (rawGenreScores[pref.genre_id] || 0) + DISLIKE_SCORE;
             }
         });
 
-        // --- Langkah 2: Ambil History dan Genre-nya (Implisit) ---
+        // --- Langkah 2: Ambil History ---
         const { data: historyItems, error: historyError } = await supabase
             .from('history')
             .select(`
                 anime (
                     anime_genres ( genre_id )
                 )
-            `) // Ambil genre_id dari anime yang ditonton
+            `)
             .eq('user_id', userId);
-            // .limit(100); // Pertimbangkan limit jika history sangat banyak
 
         if (historyError) throw historyError;
 
-        // Objek untuk melacak skor history per genre (untuk batas MAX)
         const historyGenreContribution: { [key: number]: number } = {};
 
-        // Proses history
-        historyItems?.forEach(({ anime }) => {
-            if (anime && Array.isArray(anime) && anime.length > 0) {
-                const animeData = anime[0];
+        // --- 1. DEFINISIKAN TIPE DATA LOKAL ---
+        // Definisikan bentuk data yang kita harapkan dari query agar TypeScript senang
+        type AnimeGenreData = {
+            genre_id: number
+        };
 
-                // Now check if anime_genres exists on that first object
+        type AnimeData = {
+            anime_genres: AnimeGenreData[]
+        };
+
+        type HistoryRow = {
+            anime: AnimeData | AnimeData[] | null
+        };
+
+        // --- 2. PROSES DATA DENGAN TIPE YANG BENAR ---
+        // Cast historyItems ke tipe HistoryRow[] menggunakan 'unknown' sebagai perantara
+        (historyItems as unknown as HistoryRow[])?.forEach((row) => {
+            // Cek struktur array/objek anime seperti sebelumnya
+            const animeList = Array.isArray(row.anime) ? row.anime : (row.anime ? [row.anime] : []);
+
+            // Iterasi setiap anime (sekarang animeData sudah bertipe AnimeData, bukan any)
+            animeList.forEach((animeData) => {
                 if (animeData.anime_genres) {
                     animeData.anime_genres.forEach((ag: { genre_id: number }) => {
                         const genreId = ag.genre_id;
                         const currentContribution = historyGenreContribution[genreId] || 0;
                         if (currentContribution < MAX_HISTORY_SCORE_PER_GENRE) {
-                            genreScores[genreId] = (genreScores[genreId] || 0) + HISTORY_SCORE_PER_ANIME_GENRE;
+                            rawGenreScores[genreId] = (rawGenreScores[genreId] || 0) + HISTORY_SCORE_PER_ANIME_GENRE;
                             historyGenreContribution[genreId] = currentContribution + HISTORY_SCORE_PER_ANIME_GENRE;
                         }
                     });
                 }
-
-            }
+            });
         });
 
-        // --- Langkah 3: Simpan Hasil ke Tabel user_genre_profile ---
-        // Gunakan upsert: update jika user sudah ada, insert jika belum
+        // --- Langkah 3: Normalisasi Skor (-1 s/d 1) ---
+        const normalizedGenreScores: { [key: number]: number } = {};
+        const scores = Object.values(rawGenreScores);
+
+        if (scores.length > 0) {
+            const maxScore = Math.max(...scores);
+            const minScore = Math.min(...scores);
+
+            // Iterasi semua genreId yang ada skornya
+            for (const [genreIdStr, score] of Object.entries(rawGenreScores)) {
+                const genreId = Number(genreIdStr);
+                let normalizedScore = 0;
+
+                if (maxScore === minScore) {
+                    // Edge case: Jika semua skor sama (atau cuma 1 data), 
+                    // kita bisa set ke 0 (netral) atau 1 (positif). 
+                    // Disini saya set ke 1 jika skor positif, -1 jika negatif, 0 jika 0.
+                    normalizedScore = score > 0 ? 1 : (score < 0 ? -1 : 0);
+                } else {
+                    // Rumus Min-Max Scaling ke range [-1, 1]
+                    // Formula: 2 * ((x - min) / (max - min)) - 1
+                    normalizedScore = 2 * ((score - minScore) / (maxScore - minScore)) - 1;
+                }
+
+                // Simpan hasil (dibulatkan 4 desimal biar rapi)
+                normalizedGenreScores[genreId] = Number(normalizedScore.toFixed(4));
+            }
+        }
+
+        // --- Langkah 4: Simpan Hasil Normalisasi ---
         const { error: upsertError } = await supabase
             .from('user_genre_profile')
             .upsert({
                 user_id: userId,
-                genre_scores: genreScores // Simpan objek skor sebagai JSONB
-            }, { onConflict: 'user_id' }); // Tentukan kolom konflik untuk upsert
+                genre_scores: normalizedGenreScores // Simpan skor ternormalisasi
+            }, { onConflict: 'user_id' });
 
         if (upsertError) throw upsertError;
 
-        console.log(`Successfully calculated and saved profile for user: ${userId}`);
+        console.log(`Successfully calculated and saved normalized profile for user: ${userId}`);
         return { status: "success", message: "User profile updated." };
 
-    }
-
-    catch (error: unknown) {
-        // Add a type check before accessing .message
+    } catch (error: unknown) {
         let errorMessage = "Failed to update profile due to an unknown error.";
         if (error instanceof Error) {
             errorMessage = `Failed to update profile: ${error.message}`;
         }
-        console.error(`Error calculating profile for user ${userId}:`, error); // Log the original error
-        return { status: "error", message: errorMessage }; // Return the potentially more specific message
+        console.error(`Error calculating profile for user ${userId}:`, error);
+        return { status: "error", message: errorMessage };
     }
 }
 

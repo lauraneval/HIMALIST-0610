@@ -1,6 +1,11 @@
-const Confirm = async () => {
+import { Mail } from "lucide-react";
+
+const SignUpConfirm = async () => {
     return (
-        <div className="flex flex-col items-center justify-center min-h-[calc(100vh-80px)] text-center px-4 bg-[#1e1e1e] text-foreground"> {/* Ganti bg & text color */}
+        <div className="flex flex-col items-center justify-center min-h-[calc(100vh-80px)] text-center px-4 bg-[#1e1e1e] text-foreground">
+            <div className="mb-6 p-4 rounded-full bg-secondary/10">
+                <Mail className="w-10 h-10 text-secondary" />
+            </div>
             <h1 className="text-4xl font-bold mb-4 text-foreground">
                 Sign <span className="text-secondary">Up</span>
             </h1>
@@ -14,4 +19,4 @@ const Confirm = async () => {
     );
 }
 
-export default Confirm;
+export default SignUpConfirm;

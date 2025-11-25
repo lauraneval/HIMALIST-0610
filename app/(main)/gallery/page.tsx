@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState, useMemo } from "react";
+import { useEffect, useState } from "react";
 import { createClient } from "@/utils/supabase/client";
 import Link from "next/link";
 import Image from "next/image";
@@ -12,82 +12,125 @@ import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { DropdownMenu, DropdownMenuCheckboxItem, DropdownMenuContent, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { ListFilter } from "lucide-react";
+import { useDebounce } from "@uidotdev/usehooks";
+
+const PaginationControls = ({
+    currentPage,
+    totalPages,
+    onPageChange
+}: {
+    currentPage: number,
+    totalPages: number,
+    onPageChange: (page: number) => void
+}) => {
+    return (
+        <div className="flex justify-center items-center gap-4 mt-8 pb-4">
+            <Button
+                variant="outline"
+                size="sm"
+                onClick={() => onPageChange(currentPage - 1)}
+                disabled={currentPage <= 1}
+                className="border-neutral-700 hover:bg-neutral-800 text-foreground"
+            >
+                Previous
+            </Button>
+            <span className="text-sm text-neutral-400">
+                Page <span className="text-foreground font-bold">{currentPage}</span> of {totalPages}
+            </span>
+            <Button
+                variant="outline"
+                size="sm"
+                onClick={() => onPageChange(currentPage + 1)}
+                disabled={currentPage >= totalPages}
+                className="border-neutral-700 hover:bg-neutral-800 text-foreground"
+            >
+                Next
+            </Button>
+        </div>
+    );
+};
 
 export default function GalleryPage() {
-    const [allAnime, setAllAnime] = useState<AnimeWithDetails[]>([]);
+    const [animeList, setAnimeList] = useState<AnimeWithDetails[]>([]);
     const [allGenres, setAllGenres] = useState<Genre[]>([]);
     const [allStudios, setAllStudios] = useState<Studio[]>([]);
     const [isLoading, setIsLoading] = useState(true);
 
     const [searchQuery, setSearchQuery] = useState("");
+    const debouncedSearch = useDebounce(searchQuery, 500);
+
     const [selectedGenreIds, setSelectedGenreIds] = useState<Set<number>>(new Set());
     const [selectedStudioId, setSelectedStudioId] = useState<string>("all");
 
+    const [currentPage, setCurrentPage] = useState(1);
+    const [itemsPerPage] = useState(18);
+    const [totalCount, setTotalCount] = useState(0);
+
     useEffect(() => {
-        const supabase = createClient();
-        const fetchInitialData = async () => {
+        const fetchMetadata = async () => {
+            const supabase = createClient();
+            const { data: genres } = await supabase.from('genre').select('*').order('name');
+            const { data: studios } = await supabase.from('studio').select('*').order('name');
+
+            if (genres) setAllGenres(genres);
+            if (studios) setAllStudios(studios);
+        };
+        fetchMetadata();
+    }, []);
+
+    useEffect(() => {
+        setCurrentPage(1);
+    }, [debouncedSearch, selectedGenreIds, selectedStudioId]);
+
+    useEffect(() => {
+        const fetchAnime = async () => {
             setIsLoading(true);
+            const supabase = createClient();
+
+            const from = (currentPage - 1) * itemsPerPage;
+            const to = from + itemsPerPage - 1;
+
             try {
-                const [animeRes, genreRes, studioRes] = await Promise.all([
-                    supabase.from('anime').select('*, studio(*), genre(*)').order('name'),
-                    supabase.from('genre').select('*').order('name'),
-                    supabase.from('studio').select('*').order('name')
-                ]);
+                let query = supabase
+                    .from('anime')
+                    .select('*, studio(*), genre!inner(*)', { count: 'exact' });
 
-                if (animeRes.error) throw animeRes.error;
-                setAllAnime(animeRes.data || []);
+                if (debouncedSearch) {
+                    query = query.ilike('name', `%${debouncedSearch}%`);
+                }
 
-                if (genreRes.error) throw genreRes.error;
-                setAllGenres(genreRes.data || []);
+                if (selectedStudioId !== "all") {
+                    query = query.eq('studio_id', parseInt(selectedStudioId));
+                }
 
-                if (studioRes.error) throw studioRes.error;
-                setAllStudios(studioRes.data || []);
+                if (selectedGenreIds.size > 0) {
+                    const ids = Array.from(selectedGenreIds);
+                    query = query.in('genre.id', ids);
+                }
+
+                query = query.order('name', { ascending: true }).range(from, to);
+
+                const { data, error, count } = await query;
+
+                if (error) throw error;
+
+                setAnimeList(data as AnimeWithDetails[] || []);
+                setTotalCount(count || 0);
 
             } catch (error: unknown) {
-                console.error("Error fetching gallery data:", error);
-                if (error instanceof Error) {
-                    toast.error(`Failed to load data: ${error.message}`);
-                } else {
-                    toast.error("Failed to load data due to an unknown error");
-                }
-                setAllAnime([]);
-                setAllGenres([]);
-                setAllStudios([]);
+                console.error("Error fetching anime:", error);
+                toast.error("Failed to load anime.");
+                setAnimeList([]);
+                setTotalCount(0);
             } finally {
                 setIsLoading(false);
             }
         };
 
-        fetchInitialData();
-    }, []);
+        fetchAnime();
+    }, [currentPage, itemsPerPage, debouncedSearch, selectedStudioId, selectedGenreIds]);
 
-    const filteredAnime = useMemo(() => {
-        let result = allAnime;
-
-        const trimmedQuery = searchQuery.trim().toLowerCase();
-        if (trimmedQuery) {
-            result = result.filter(anime =>
-                anime.name.toLowerCase().includes(trimmedQuery)
-            );
-        }
-
-        if (selectedGenreIds.size > 0) {
-            result = result.filter(anime =>
-                anime.genre.some(g => selectedGenreIds.has(g.id))
-            );
-        }
-
-        if (selectedStudioId !== "all") {
-            const studioIdNum = parseInt(selectedStudioId, 10);
-            if (!isNaN(studioIdNum)) {
-                result = result.filter(anime =>
-                    anime.studio?.id === studioIdNum
-                );
-            }
-        }
-
-        return result;
-    }, [allAnime, searchQuery, selectedGenreIds, selectedStudioId]);
+    const totalPages = Math.ceil(totalCount / itemsPerPage);
 
     const handleGenreChange = (genreId: number, checked: boolean) => {
         setSelectedGenreIds(prev => {
@@ -99,6 +142,11 @@ export default function GalleryPage() {
             }
             return next;
         });
+    };
+
+    const handlePageChange = (page: number) => {
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+        setCurrentPage(page);
     };
 
     return (
@@ -159,34 +207,44 @@ export default function GalleryPage() {
 
             {isLoading ? (
                 <p className="text-muted-foreground text-center py-10">Loading anime...</p>
-            ) : filteredAnime.length === 0 ? (
+            ) : animeList.length === 0 ? (
                 <p className="text-muted-foreground text-center py-10">
                     No anime found matching your criteria.
                 </p>
             ) : (
-                <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 gap-4">
-                    {filteredAnime.map((anime) => (
-                        <Link
-                            key={anime.id}
-                            href={`/anime/${anime.slug || anime.id}`}
-                            className="group rounded-md overflow-hidden relative block aspect-[2/3] border border-transparent hover:border-secondary transition-colors duration-200 shadow-md bg-[#2a2a2a]" // Tambah bg
-                        >
-                            <Image
-                                src={anime.image || '/placeholder.png'}
-                                alt={anime.name}
-                                fill
-                                sizes="(max-width: 640px) 50vw, (max-width: 768px) 33vw, (max-width: 1024px) 25vw, (max-width: 1280px) 20vw, 16.6vw" // Sesuaikan sizes
-                                className="object-cover transition-transform duration-300 group-hover:scale-105"
-                            />
-                            <div className="absolute bottom-0 left-0 right-0 bg-gradient-to-t from-black/80 via-black/60 to-transparent p-2 md:p-3">
-                                <h4 className="text-foreground text-xs sm:text-sm font-medium truncate group-hover:text-secondary">
-                                    {anime.name}
-                                </h4>
-                                <p className="text-xs text-muted-foreground truncate mt-0.5">{anime.studio?.name || 'Unknown'}</p>
-                            </div>
-                        </Link>
-                    ))}
-                </div>
+                <>
+                    <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 gap-4">
+                        {animeList.map((anime) => (
+                            <Link
+                                key={anime.id}
+                                href={`/anime/${anime.slug || anime.id}`}
+                                className="group rounded-md overflow-hidden relative block aspect-[2/3] border border-transparent hover:border-orange-500 transition-colors duration-200 shadow-md bg-[#2a2a2a]"
+                            >
+                                <Image
+                                    src={anime.image || '/placeholder.png'}
+                                    alt={anime.name}
+                                    fill
+                                    sizes="(max-width: 640px) 50vw, (max-width: 768px) 33vw, (max-width: 1024px) 25vw, (max-width: 1280px) 20vw, 16.6vw"
+                                    className="object-cover transition-transform duration-300 group-hover:scale-105"
+                                />
+                                <div className="absolute bottom-0 left-0 right-0 bg-gradient-to-t from-black/80 via-black/60 to-transparent p-2 md:p-3">
+                                    <h4 className="text-foreground text-xs sm:text-sm font-medium truncate group-hover:text-orange-400">
+                                        {anime.name}
+                                    </h4>
+                                    <p className="text-xs text-neutral-400 truncate mt-0.5">{anime.studio?.name || 'Unknown'}</p>
+                                </div>
+                            </Link>
+                        ))}
+                    </div>
+
+                    {totalPages > 1 && (
+                        <PaginationControls
+                            currentPage={currentPage}
+                            totalPages={totalPages}
+                            onPageChange={handlePageChange}
+                        />
+                    )}
+                </>
             )}
         </div>
     );

@@ -6,7 +6,7 @@ import { createClient as createServerAdmin } from "@supabase/supabase-js";
 export async function GET(request: NextRequest) {
     const { searchParams } = new URL(request.url)
     const code = searchParams.get('code')
-    const next = searchParams.get('next') ?? '/confirmed'
+    const next = '/register/confirmed';
 
     const supabaseAdmin = createServerAdmin(
         process.env.NEXT_PUBLIC_SUPABASE_URL!,

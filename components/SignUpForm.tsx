@@ -17,7 +17,7 @@ const SignUpForm = () => {
     const result = await signUp(formData)
 
     if (result.status === "success") {
-      router.push("/confirm");
+      router.push("/register/confirm");
     } else {
       setError(result.status);
     }

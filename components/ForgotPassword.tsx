@@ -2,10 +2,12 @@
 import React, { useState } from "react";
 import AuthButton from "./AuthButton";
 import { forgotPassword } from "@/actions/auth";
+import { useRouter } from "next/navigation";
 
 const ForgotPassword = () => {
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState<boolean>(false);
+  const router = useRouter();
   const handleSubmit = async (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     setLoading(true);
@@ -14,8 +16,8 @@ const ForgotPassword = () => {
     const formData = new FormData(event.currentTarget);
     const result = await forgotPassword(formData);
 
-    if (result.status === "susccess"){
-      alert("Password reset link sent to your email");
+    if (result.status === "success"){
+      router.push("/forgot-password/confirm");
     } else {
       setError(result.status);
     }

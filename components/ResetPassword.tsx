@@ -21,7 +21,7 @@ const ResetPassword = () => {
     );
 
     if (result.status === "success") {
-      router.push("/");
+      router.push("/forgot-password/confirmed");
     } else {
       setError(result.status);
     }
