@@ -3,27 +3,39 @@ import Link from "next/link";
 
 export default function LoginPage() {
   return (
-    <>
-      <div className="w-full flex mt-20 justify-center">
-        <section className="flex flex-col w-[400px]">
-          <h1 className="text-4xl w-full text-center font-bold mb-6">
-            Login
-          </h1>
-          <LoginForm />
-          <div className="mt-2 flex items-center">
-            <h1>{`Don't have an account?`}</h1>
-            <Link className="font-bold ml-2 text-secondary hover:text-secondary-hover" href="/register">
+    <div className="w-full flex justify-center px-4 mt-12 md:mt-20">
+      <section className="flex flex-col w-full max-w-[400px]">
+        {/* Judul Responsif */}
+        <h1 className="text-3xl md:text-4xl w-full text-center font-bold mb-6">
+          Login
+        </h1>
+
+        <LoginForm />
+
+        {/* Bagian Link Bawah */}
+        <div className="mt-6 space-y-3 text-sm md:text-base">
+          <div className="flex items-center justify-center flex-wrap">
+            <span className="text-muted-foreground">Don&apos;t have an account?</span>
+            <Link 
+              className="font-bold ml-2 text-secondary hover:text-secondary-hover transition-colors" 
+              href="/register"
+            >
               Sign Up
             </Link>
           </div>
-          <div className="mt-2 flex items-center">
-            <h1>{`Forgot your password?`}</h1>
-            <Link className="font-bold ml-2 text-secondary hover:text-secondary-hover" href="/forgot-password">
+          
+          <div className="flex items-center justify-center flex-wrap">
+            <span className="text-muted-foreground">Forgot your password?</span>
+            <Link 
+              className="font-bold ml-2 text-secondary hover:text-secondary-hover transition-colors" 
+              href="/forgot-password"
+            >
               Reset Password
             </Link>
           </div>
-        </section>
-      </div>
-    </>
+        </div>
+
+      </section>
+    </div>
   );
 }

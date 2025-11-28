@@ -39,19 +39,25 @@ export default function SearchBar({ allAnime }: SearchBarProps) {
 
     return (
         <Popover open={open} onOpenChange={setOpen}>
-            <PopoverTrigger asChild>
+            {/* Trigger Button */}
+            <PopoverTrigger asChild className="w-full">
                 <Button
                     variant="outline"
                     role="combobox"
                     aria-expanded={open}
-                    className="w-full max-w-sm justify-start bg-[#2a2a2a] border border-neutral-700 rounded-full h-10 text-muted-foreground hover:text-foreground hover:bg-[#3a3a3a]" // Styling trigger
+                    className="w-full max-w-sm justify-start bg-[#2a2a2a] border border-neutral-700 rounded-full h-10 text-muted-foreground hover:text-foreground hover:bg-[#3a3a3a]"
                     onClick={() => setOpen(true)}
                 >
                     <Search className="mr-2 h-4 w-4 shrink-0 opacity-50" />
-                    {inputValue || "Search anime..."}
+                    <span className="truncate">{inputValue || "Search anime..."}</span>
                 </Button>
             </PopoverTrigger>
-            <PopoverContent className="w-[--radix-popover-trigger-width] max-h-[--radix-popover-content-available-height] p-0">
+            
+            {/* Popover Content */}
+            <PopoverContent 
+                className="w-[var(--radix-popover-trigger-width)] p-0 bg-[#2a2a2a] border-neutral-700" 
+                align="start"
+            >
                 <Command shouldFilter={false}>
                     <CommandInput
                         ref={inputRef}
@@ -60,10 +66,12 @@ export default function SearchBar({ allAnime }: SearchBarProps) {
                         onValueChange={setInputValue}
                     />
                     <CommandList>
-
+                        {/* Empty State */}
                         {inputValue && filteredAnime.length === 0 && (
-                            <CommandEmpty>No anime found.</CommandEmpty>
+                            <CommandEmpty className="py-6 text-center text-sm text-muted-foreground">No anime found.</CommandEmpty>
                         )}
+
+                        {/* Results List */}
                         {inputValue && filteredAnime.length > 0 && (
                             <CommandGroup>
                                 {filteredAnime.slice(0, 10).map((anime) => (
@@ -71,13 +79,17 @@ export default function SearchBar({ allAnime }: SearchBarProps) {
                                         key={anime.id}
                                         value={anime.name}
                                         onSelect={() => handleSelect(anime.slug)}
-                                        className="cursor-pointer"
+                                        // PERBAIKAN 1: Ganti 'break-words' menjadi 'break-all'
+                                        // break-all: Memaksa pemotongan kata di mana saja, bahkan di tengah karakter
+                                        className="cursor-pointer h-auto whitespace-normal break-all py-2 items-start"
                                     >
                                         {anime.name}
                                     </CommandItem>
                                 ))}
                             </CommandGroup>
                         )}
+
+                        {/* View All Option */}
                         {inputValue && (
                             <CommandItem
                                 key="view-all"
@@ -85,9 +97,10 @@ export default function SearchBar({ allAnime }: SearchBarProps) {
                                     router.push(`/search?q=${encodeURIComponent(inputValue)}`);
                                     setOpen(false);
                                 }}
-                                className="cursor-pointer text-sm text-secondary justify-center"
+                                // PERBAIKAN 2: Ganti 'break-words' menjadi 'break-all' di sini juga
+                                className="cursor-pointer text-sm text-secondary justify-center h-auto whitespace-normal break-all py-3 text-center border-t border-neutral-800 mt-1"
                             >
-                                View all results for {inputValue}
+                                View all results for &quot;{inputValue}&quot;
                             </CommandItem>
                         )}
                     </CommandList>

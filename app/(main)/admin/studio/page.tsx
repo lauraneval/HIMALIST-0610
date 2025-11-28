@@ -17,25 +17,24 @@ import { Input } from "@/components/ui/input";
 
 const PaginationControls = ({ currentPage, totalPages, onPageChange }: { currentPage: number, totalPages: number, onPageChange: (page: number) => void }) => {
     return (
-        <div className="flex justify-center items-center gap-4 mt-6">
+        <div className="p-4 border-t border-border mt-auto bg-background flex justify-center items-center gap-3">
             <Button
                 variant="outline"
-                size="sm"
                 onClick={() => onPageChange(currentPage - 1)}
-                disabled={currentPage <= 1}
-                className="border-muted hover:bg-muted"
+                disabled={currentPage === 1}
+                className="h-8 px-3 text-xs md:text-sm border-muted hover:bg-muted"
             >
-                Previous
+                Prev
             </Button>
             <span className="text-sm text-muted-foreground">
-                Page {currentPage} of {totalPages}
+                Page <span className="text-foreground font-bold"> {currentPage} </span> of {totalPages || 1}
             </span>
             <Button
                 variant="outline"
                 size="sm"
                 onClick={() => onPageChange(currentPage + 1)}
                 disabled={currentPage >= totalPages}
-                className="border-muted hover:bg-muted"
+                className="h-8 px-3 text-xs md:text-sm border-muted hover:bg-muted"
             >
                 Next
             </Button>
@@ -75,7 +74,7 @@ export default function StudioList(){
             }
 
             query = query
-                .order('id', { ascending: true })
+                .order("created_at", { ascending: false })
                 .range(startIndex, endIndex);
 
             const { data: studioData, error: studioError, count } = await query;
@@ -104,10 +103,10 @@ export default function StudioList(){
     };
 
     return (
-        <div className="container mx-auto py-8 text-foreground">
+        <div className="container mx-auto py-8 px-4 md:px-8">
             <Toaster richColors theme="dark" />
-            <div className="mb-6 w-full flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
-                <h1 className="text-3xl font-bold">Studio</h1>
+            <div className="mb-6 w-full flex flex-col sm:flex-row justify-between items-center sm:items-center gap-4">
+                <h1 className="text-3xl font-bold text-foreground text-center md:text-left w-full md:w-auto">Studio</h1>
                 <div className="relative w-full sm:w-[400px] lg:w-[500px]">
                     <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
                     <Input
@@ -135,18 +134,22 @@ export default function StudioList(){
                 </Dialog>
             </div>
 
-            <div className="w-full border border-border rounded-lg shadow-lg overflow-hidden max-h-[70vh] flex flex-col">
-                <div className="overflow-y-auto flex-grow">
-                    <Table>
-                        <TableHeader className="sticky top-0 bg-background z-10">
+            <div className="w-full border border-border rounded-lg shadow-lg overflow-hidden bg-[#1e1e1e]"> {/* Tambahkan background di wrapper */}
+                <div className="max-h-[600px] overflow-y-auto scrollbar-thin scrollbar-thumb-muted scrollbar-track-transparent relative flex flex-col">
+                    
+                    {/* Gunakan tag <table> HTML biasa untuk kontrol sticky yang lebih baik */}
+                    <table className="w-full caption-bottom text-sm text-left">
+                        <TableHeader className="sticky top-0 z-20 bg-[#1e1e1e] shadow-sm">
                             <TableRow className="border-b border-border hover:bg-transparent">
-                                <TableHead className="w-[100px] text-foreground">Id</TableHead>
-                                <TableHead className="text-foreground">Name</TableHead>
-                                <TableHead className="text-right text-foreground pr-6"></TableHead>
+                                <TableHead className="w-[100px] text-foreground font-bold">Id</TableHead>
+                                <TableHead className="text-foreground font-bold">Name</TableHead>
+                                <TableHead className="text-right text-foreground"></TableHead>
                             </TableRow>
                         </TableHeader>
+                        
                         <TableBody>
-                            {isLoading ? (
+                             {/* ... Isi TableBody sama seperti sebelumnya ... */}
+                             {isLoading ? (
                                 <TableRow>
                                     <TableCell colSpan={3} className="text-center text-muted-foreground py-10 h-[50vh]">
                                         Loading studios...
@@ -160,72 +163,49 @@ export default function StudioList(){
                                 </TableRow>
                             ) : (
                                 studios.map((studio: Studio) => (
-                                    <TableRow key={studio.id} className="border-b border-border hover:bg-muted/50">
+                                    <TableRow key={studio.id} className="border-b border-border hover:bg-muted/10 transition-colors">
                                         <TableCell className="font-medium">{studio.id}</TableCell>
                                         <TableCell>{studio.name}</TableCell>
                                         <TableCell className="text-right pr-4">
+                                            {/* Dropdown Menu */}
                                             <DropdownMenu>
-
-                                            <DropdownMenuTrigger asChild className="cursor-pointer text-muted-foreground hover:text-foreground">
-
-                                                <Button variant="ghost" size="icon">
-
-                                                    <Ellipsis className="h-5 w-5" />
-
-                                                </Button>
-
-                                            </DropdownMenuTrigger>
-
-                                            <DropdownMenuContent className="w-40 border-border text-foreground" align="end">
-
-                                                <DropdownMenuLabel className="font-semibold text-muted-foreground">Actions</DropdownMenuLabel>
-
-                                                <DropdownMenuSeparator className="bg-muted"/>
-
-                                                <DropdownMenuGroup>
-
-                                                    <DropdownMenuItem
-
-                                                        className="cursor-pointer hover:bg-muted focus:bg-muted focus:text-foreground"
-
-                                                        onClick={() => setSelectedStudio({ studio, action: 'edit' })}
-
-                                                        onSelect={(e) => e.preventDefault()}
-
-                                                    >
-
-                                                        Update
-
-                                                    </DropdownMenuItem>
-
-                                                    <DropdownMenuItem
-
-                                                        className="text-destructive cursor-pointer hover:bg-destructive-foreground focus:bg-destructive-foreground focus:text-foreground"
-
-                                                        onClick={() => setSelectedStudio({studio, action: 'delete'})}
-
-                                                        onSelect={(e) => e.preventDefault()}
-
-                                                    >
-
-                                                        Delete
-
-                                                    </DropdownMenuItem>
-
-                                                </DropdownMenuGroup>
-
-                                            </DropdownMenuContent>
-
+                                                <DropdownMenuTrigger asChild className="cursor-pointer text-muted-foreground hover:text-foreground">
+                                                    <Button variant="ghost" size="icon" className="h-8 w-8">
+                                                        <Ellipsis className="h-5 w-5" />
+                                                    </Button>
+                                                </DropdownMenuTrigger>
+                                                <DropdownMenuContent className="w-40 border-border text-foreground" align="end">
+                                                    <DropdownMenuLabel>Actions</DropdownMenuLabel>
+                                                    <DropdownMenuSeparator />
+                                                    <DropdownMenuGroup>
+                                                        <DropdownMenuItem 
+                                                            className="cursor-pointer hover:bg-muted focus:bg-muted focus:text-foreground"
+                                                            onClick={() => setSelectedStudio({ studio, action: 'edit' })} 
+                                                            onSelect={(e) => e.preventDefault()}
+                                                        >
+                                                            Update
+                                                        </DropdownMenuItem>
+                                                        <DropdownMenuItem 
+                                                            className="text-destructive cursor-pointer hover:bg-destructive-foreground focus:bg-destructive-foreground focus:text-foreground"
+                                                            onClick={() => setSelectedStudio({studio, action: 'delete'})} 
+                                                            onSelect={(e) => e.preventDefault()}
+                                                        >
+                                                            Delete
+                                                        </DropdownMenuItem>
+                                                    </DropdownMenuGroup>
+                                                </DropdownMenuContent>
                                             </DropdownMenu>
                                         </TableCell>
                                     </TableRow>
                                 ))
                             )}
                         </TableBody>
-                    </Table>
+                    </table>
                 </div>
+                
+                {/* Pagination */}
                 {!isLoading && totalPages > 1 && (
-                    <div className="p-4 border-t border-border mt-auto">
+                    <div> {/* Tambahkan bg juga di sini */}
                         <PaginationControls
                             currentPage={currentPage}
                             totalPages={totalPages}

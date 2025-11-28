@@ -160,53 +160,75 @@ export default function Dashboard() {
                 {isLoadingRecent && <p className="text-center text-muted-foreground">Loading anime...</p>}
 
                 {!isLoadingRecent && recentAnimeList.length > 0 && (
-                    <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-6">
+                    <div className="grid grid-cols-3 gap-3 sm:grid-cols-4 md:grid-cols-3 lg:grid-cols-4">
                         {recentAnimeList.map((anime) => (
                             <Card
                                 key={anime.id}
-                                className="flex flex-col justify-between bg-[#2a2a2a] border border-muted rounded-lg text-foreground hover:scale-[1.03] transition-transform duration-300 shadow-lg overflow-hidden"
+                                className="
+                                    w-full flex flex-col rounded-lg text-foreground overflow-hidden
+
+                                    /* MOBILE */
+                                    bg-transparent border-transparent shadow-none
+
+                                    /* DESKTOP */
+                                    md:bg-[#2a2a2a] md:border md:border-muted md:shadow-sm
+                                "
                             >
                                 <CardContent className="p-0 flex flex-col flex-grow">
-                                    <Link href={`/anime/${anime.slug || anime.id}`} className="block relative w-full aspect-[2/3]"> {/* Aspect ratio */}
+                                    <Link
+                                        href={`/anime/${anime.slug || anime.id}`}
+                                        className="block relative w-full aspect-[2/3]"
+                                        >
                                         <Image
                                             src={anime.image || '/placeholder.png'}
                                             alt={anime.name}
                                             fill
-                                            sizes="(max-width: 640px) 50vw, (max-width: 768px) 33vw, 25vw"
                                             className="object-cover"
                                         />
                                     </Link>
-                                    <div className="p-4 flex flex-col flex-grow">
-                                        <h4 className="font-semibold text-md mb-1 break-words line-clamp-2 leading-tight">
-                                            {anime.name}
+
+                                    <div className="p-2 md:p-4 flex flex-col flex-grow">
+                                        <h4 className="font-semibold text-sm md:text-md mb-1 line-clamp-2 leading-tight">
+                                            <Link
+                                                href={`/anime/${anime.slug || anime.id}`}
+                                                className="block md:hidden"
+                                            >
+                                                {anime.name}
+                                            </Link>
                                         </h4>
-                                        <p className="text-xs text-muted-foreground mb-2">
+
+                                        {/* Studio → hidden on mobile */}
+                                        <p className="text-xs text-muted-foreground mb-2 hidden md:block">
                                             {anime.studio?.name || 'Unknown Studio'}
                                         </p>
-                                        <div className="flex flex-wrap gap-1 mt-auto pt-2">
+
+                                        {/* Genre → hidden on mobile */}
+                                        <div className="flex flex-wrap gap-1 mt-auto pt-2 hidden md:flex">
                                             {anime.genre.length > 0 ? (
-                                                anime.genre.slice(0, 3).map((g) => (
-                                                    <span
-                                                        key={g.id}
-                                                        className="bg-muted text-muted-foreground text-[10px] px-2 py-0.5 rounded-full"
-                                                    >
-                                                        {g.name}
-                                                    </span>
-                                                ))
+                                            anime.genre.slice(0, 3).map((g) => (
+                                                <span
+                                                key={g.id}
+                                                className="bg-muted text-muted-foreground text-[10px] px-2 py-0.5 rounded-full"
+                                                >
+                                                {g.name}
+                                                </span>
+                                            ))
                                             ) : (
-                                                <span className="text-xs text-muted-foreground italic">No Genre</span>
-                                            )}
-                                            {anime.genre.length > 3 && (
-                                                <span className="text-xs text-muted-foreground">...</span>
+                                            <span className="text-xs text-muted-foreground italic">No Genre</span>
                                             )}
                                         </div>
                                     </div>
                                 </CardContent>
-                                <CardFooter className="p-3 border-t border-muted">
+
+                                {/* View Details → hidden on mobile */}
+                                <CardFooter className="p-3 border-t border-muted hidden md:block">
                                     <Link href={`/anime/${anime.slug || anime.id}`} className="w-full">
-                                        <Button variant="outline" className="w-full font-semibold text-xs py-1.5 h-auto border-neutral-600 hover:bg-neutral-700">
-                                            View Details
-                                        </Button>
+                                    <Button
+                                        variant="outline"
+                                        className="w-full font-semibold text-xs py-1.5 h-auto border-neutral-600 hover:bg-neutral-700"
+                                    >
+                                        View Details
+                                    </Button>
                                     </Link>
                                 </CardFooter>
                             </Card>

@@ -31,37 +31,57 @@ export default function InsertStudioForm({ onSuccess }: InsertStudioFormProps){
 
         setIsSubmitting(false);
     };
+
     return (
-        <DialogContent className="sm:max-w-md">
+        // PERBAIKAN RESPONSIF:
+        // w-full max-w-[calc(100vw-2rem)]: Lebar penuh dengan margin di mobile
+        // sm:max-w-md: Lebar tetap di desktop
+        <DialogContent className="w-full max-w-[calc(100vw-2rem)] sm:max-w-md bg-[#1e1e1e] border border-muted text-foreground p-6 rounded-lg">
             <form onSubmit={handleSubmit} className="space-y-4">
-                <DialogHeader>
-                    <DialogTitle>Add Studio</DialogTitle>
-                    <DialogDescription>
+                <DialogHeader className="text-left">
+                    <DialogTitle className="text-lg sm:text-xl text-center md:text-left xl:text-left">Add Studio</DialogTitle>
+                    <DialogDescription className="text-sm text-muted-foreground text-center md:text-left xl:text-left">
                         Insert new studio row
                     </DialogDescription>
                 </DialogHeader>
+                
                 <div className="grid w-full gap-4">
                     <div className="grid w-full gap-1.5">
                         <Label htmlFor="name">Name</Label>
-                        <Input id="name" name="name" placeholder="Type studio name" required disabled={isSubmitting}/>
+                        <Input 
+                            id="name" 
+                            name="name" 
+                            placeholder="Type studio name" 
+                            required 
+                            disabled={isSubmitting}
+                            // Styling input agar sesuai tema gelap
+                            className="bg-[#1e1e1e] border-muted text-foreground focus:ring-secondary focus:border-secondary"
+                        />
                     </div>
                 </div>
-                <DialogFooter>
-                <DialogClose asChild>
-                    <Button
-                        type="button"
-                        variant="outline"
-                        className="cursor-pointer border border-secondary hover:bg-muted-foreground hover:text-background hover:border-foreground"
+
+                {/* Footer Responsif: Vertikal di Mobile, Horizontal di Desktop */}
+                <DialogFooter className="gap-2 sm:gap-0 flex-col sm:flex-row mt-2">
+                    <DialogClose asChild>
+                        <Button
+                            type="button"
+                            variant="outline"
+                            className="w-full sm:w-auto cursor-pointer border border-secondary hover:bg-muted-foreground hover:text-background hover:border-foreground text-foreground"
+                            disabled={isSubmitting}
+                        >
+                            Cancel
+                        </Button>
+                    </DialogClose>
+                    <Button 
+                        type="submit" 
+                        variant="secondary" 
+                        className="w-full sm:w-auto cursor-pointer hover:bg-secondary-hover text-foreground" 
                         disabled={isSubmitting}
                     >
-                        Cancel
+                        {isSubmitting ? "Adding..." : "Add"}
                     </Button>
-                </DialogClose>
-                <Button type="submit" variant="secondary" className="cursor-pointer hover:bg-secondary-hover" disabled={isSubmitting}>
-                    {isSubmitting ? "Adding..." : "Add"}
-                </Button>
-            </DialogFooter>
+                </DialogFooter>
             </form>
         </DialogContent>
-    )
+    );
 }

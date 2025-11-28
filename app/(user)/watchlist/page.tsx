@@ -63,6 +63,12 @@ export default function WatchlistPage() {
         };
 
         fetchInitialData();
+
+        const { data: authListener } = supabase.auth.onAuthStateChange((_event, session) => {
+             // Optional: Handle auth changes
+        });
+        return () => { authListener?.subscription.unsubscribe(); };
+
     }, []);
 
     const filteredWatchlist = useMemo(() => {
@@ -97,97 +103,118 @@ export default function WatchlistPage() {
     }
 
     return (
-        <div className="flex flex-col md:flex-row gap-8 py-8 px-4 md:px-8 text-foreground min-h-screen bg-[#1e1e1e]">
+        // CONTAINER UTAMA: Disamakan dengan Profile & Preference (max-w-4xl, padding, text color)
+        <div className="w-full max-w-4xl mx-auto py-8 px-4 md:px-8 text-foreground">
             <Toaster richColors theme="dark" />
-            <main className="w-full">
-                <h1 className="text-3xl font-bold mb-4">My Watched List</h1>
-                <div className="mb-6 flex flex-col sm:flex-row gap-4 items-start sm:items-center">
-                    <Input
-                        type="search"
-                        placeholder="Search your watchlist..."
-                        value={searchQuery}
-                        onChange={(e) => setSearchQuery(e.target.value)}
-                        className="w-full max-w-sm border border-muted rounded-md h-10 px-4 text-foreground placeholder-muted focus:ring-1 focus:ring-secondary focus:border-secondary"
-                    />
-                    {user && watchlist.length > 0 && (
-                        <Button
-                            variant={isRemoveMode ? "destructive" : "secondary"}
-                            className="hover:bg-secondary-hover text-foreground"
-                            onClick={() => setIsRemoveMode(!isRemoveMode)}
-                        >
-                            {isRemoveMode ? (
-                                <>
-                                    <X className="mr-2 h-4 w-4"/> Cancel Remove
-                                </>
-                            ) : (
-                                <>
-                                    <Trash2 className="mr-2 h-4 w-4"/> Remove Items
-                                </>
-                            )
-                        }
-                        </Button>
-                    )}
-                </div>
-
-                {isRemoveMode && (
-                    <p className="mb-4 text-secondary text-sm">Remove mode active: Click an item to remove it</p>
+            
+            {/* HEADER: Disamakan style border dan alignment */}
+            <h1 className="text-2xl md:text-3xl font-bold mb-6 border-b border-muted pb-4 text-foreground text-center md:text-left">
+                My Watched List
+            </h1>
+            
+            {/* CONTROLS (Search & Remove Button) */}
+            <div className="mb-6 flex flex-col sm:flex-row gap-4 items-center justify-between sm:justify-start">
+                <Input
+                    type="search"
+                    placeholder="Search your watchlist..."
+                    value={searchQuery}
+                    onChange={(e) => setSearchQuery(e.target.value)}
+                    className="w-full sm:max-w-sm bg-background border border-muted rounded-md h-10 px-4 text-foreground placeholder-muted-foreground focus:ring-1 focus:ring-secondary focus:border-secondary"
+                />
+                
+                {user && watchlist.length > 0 && (
+                    <Button
+                        variant={isRemoveMode ? "destructive" : "secondary"}
+                        className="w-full sm:w-auto hover:bg-secondary-hover text-foreground"
+                        onClick={() => setIsRemoveMode(!isRemoveMode)}
+                    >
+                        {isRemoveMode ? (
+                            <>
+                                <X className="mr-2 h-4 w-4"/> Cancel Remove
+                            </>
+                        ) : (
+                            <>
+                                <Trash2 className="mr-2 h-4 w-4"/> Remove Items
+                            </>
+                        )}
+                    </Button>
                 )}
+            </div>
 
-                {isLoading ? (
-                    <p className="text-muted-foreground">Loading watchlist...</p>
-                ) : !user ? (
-                    <p className="text-muted-foreground">Please <Link href="/login" className="text-secondary hover:underline">login</Link> to view your watchlist.</p>
-                ) : filteredWatchlist.length === 0 ? (
-                    <p className="text-muted-foreground">
+            {/* INFO MODE HAPUS */}
+            {isRemoveMode && (
+                <p className="mb-4 text-secondary text-sm text-center md:text-left">
+                    Remove mode active: Click an item to remove it
+                </p>
+            )}
+
+            {/* CONTENT */}
+            {isLoading ? (
+                <p className="text-muted-foreground text-center py-8">Loading watchlist...</p>
+            ) : !user ? (
+                <div className="text-center py-10 bg-muted/10 rounded-lg border border-muted">
+                    <p className="text-muted-foreground mb-4">Please login to view your watchlist.</p>
+                    <Link href="/login">
+                        <Button size="sm" className="bg-secondary hover:bg-secondary-hover text-foreground">Login Now</Button>
+                    </Link>
+                </div>
+            ) : filteredWatchlist.length === 0 ? (
+                <div className="text-center py-10">
+                     <p className="text-muted-foreground">
                         {searchQuery ? 'No matching anime found in your watchlist' : 'Your watchlist is empty.'}
                     </p>
-                ) : (
-                    <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-4">
-                        {filteredWatchlist.map((item) => (
-                            item.anime && (
-                                <div
-                                    key={item.id}
-                                    onClick={() => handleCardClick(item)}
-                                    className={clsx(
-                                        "group rounded-md overflow-hidden relative block aspect-[2/3] border transition-colors duration-200 shadow-md cursor-pointer",
-                                        isRemoveMode
-                                            ? "border-transparent hover:border-destructive"
-                                            : "border-neutral-800 hover:border-secondary"
-                                    )}
-                                >
-                                    <Image
-                                            src={item.anime.image || '/placeholder.png'}
-                                            alt={item.anime.name}
-                                            fill
-                                            sizes="(max-width: 640px) 50vw, (max-width: 768px) 33vw, (max-width: 1024px) 25vw, 20vw"
-                                            className="object-cover transition-transform duration-300 group-hover:scale-105 pointer-events-none"
-                                    />
-                                    <div className="absolute bottom-0 left-0 right-0 bg-gradient-to-t from-black/80 via-black/60 to-transparent p-2 md:p-3 pointer-events-none">
+                     {!searchQuery && (
+                        <Link href="/gallery" className="mt-4 inline-block">
+                             <Button variant="link" className="text-secondary">Browse Anime</Button>
+                        </Link>
+                     )}
+                </div>
+            ) : (
+                <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-4">
+                    {filteredWatchlist.map((item) => (
+                        item.anime && (
+                            <div
+                                key={item.id}
+                                onClick={() => handleCardClick(item)}
+                                className={clsx(
+                                    "group rounded-md overflow-hidden relative block aspect-[2/3] border transition-all duration-200 shadow-md cursor-pointer bg-[#2a2a2a]",
+                                    isRemoveMode
+                                        ? "border-destructive/50 hover:border-destructive ring-2 ring-transparent hover:ring-destructive/50"
+                                        : "border-muted hover:border-secondary hover:-translate-y-1"
+                                )}
+                            >
+                                <Image
+                                        src={item.anime.image || '/placeholder.png'}
+                                        alt={item.anime.name}
+                                        fill
+                                        sizes="(max-width: 640px) 50vw, (max-width: 768px) 33vw, (max-width: 1024px) 25vw, 20vw"
+                                        className="object-cover transition-transform duration-300 group-hover:scale-105 pointer-events-none"
+                                />
+                                <div className="absolute bottom-0 left-0 right-0 bg-gradient-to-t from-black/90 via-black/60 to-transparent p-3 pointer-events-none">
                                         <h4 className={clsx(
                                             "text-foreground text-xs sm:text-sm font-medium truncate",
-                                            !isRemoveMode && "group-hover:text-secondary-hover"
+                                            !isRemoveMode && "group-hover:text-secondary"
                                         )}>
                                             {item.anime.name}
                                         </h4>
-                                    </div>
-
-                                    <div className={clsx(
-                                            "absolute inset-0 bg-red-600/60 flex items-center justify-center transition-opacity duration-300 rounded-md pointer-events-none",
-                                            isRemoveMode ? "opacity-0 group-hover:opacity-100" : "opacity-0"
-                                        )}
-                                    >
-                                        {isPending && pendingDeleteId === item.id ? (
-                                            <div className="animate-spin rounded-full h-6 w-6 border-b-2 border-foreground"></div>
-                                        ) : (
-                                            <Trash2 className="h-10 w-10 text-foreground" />
-                                        )}
-                                    </div>
                                 </div>
-                            )
-                        ))}
-                    </div>
-                )}
-            </main>
+
+                                <div className={clsx(
+                                        "absolute inset-0 bg-black/60 flex items-center justify-center transition-opacity duration-300 rounded-md pointer-events-none",
+                                        isRemoveMode ? "opacity-0 group-hover:opacity-100" : "opacity-0"
+                                )}
+                                >
+                                        {isPending && pendingDeleteId === item.id ? (
+                                            <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-white"></div>
+                                        ) : (
+                                            <Trash2 className="h-10 w-10 text-destructive" />
+                                        )}
+                                </div>
+                            </div>
+                        )
+                    ))}
+                </div>
+            )}
         </div>
     );
 }

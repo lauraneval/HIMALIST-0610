@@ -150,9 +150,9 @@ export default function GalleryPage() {
     };
 
     return (
-        <div className="container mx-auto py-8 text-muted-foreground">
+        <div className="container mx-auto py-8 text-muted-foreground p-4 sm:p-4 md:p-6 lg:p-8 xl:p-0">
             <Toaster richColors theme="dark" />
-            <h1 className="text-3xl font-bold mb-6 text-foreground">Anime Gallery</h1>
+            <h1 className="text-3xl font-bold mb-6 text-foreground text-center">Anime Gallery</h1>
 
             <div className="mb-8 p-4 bg-[#2a2a2a] border border-muted rounded-lg flex flex-col sm:flex-row gap-4 items-center">
                 <div className="w-full sm:flex-1">

@@ -17,6 +17,7 @@ type UserProfile = {
 };
 
 export default function ProfilePage() {
+    // ... (state dan logic fetching tetap sama) ...
     const [user, setUser] = useState<User | null>(null);
     const [profile, setProfile] = useState<UserProfile | null>(null);
     const [username, setUsername] = useState('');
@@ -24,86 +25,69 @@ export default function ProfilePage() {
     const [isPending, startTransition] = useTransition();
 
     useEffect(() => {
+        // ... logic fetching ...
         const supabase = createClient();
         const fetchUserData = async () => {
             setIsLoading(true);
             const { data: { user: currentUser }, error: authError } = await supabase.auth.getUser();
-
             if (authError || !currentUser) {
-                console.error("Error fetching user or not logged in:", authError);
-                setUser(null);
-                setProfile(null);
-                setIsLoading(false);
-                return;
+                setUser(null); setProfile(null); setIsLoading(false); return;
             }
             setUser(currentUser);
-
             const { data: profileData, error: profileError } = await supabase
-                .from('user')
-                .select('*')
-                .eq('id', currentUser.id)
-                .single();
-
+                .from('user').select('*').eq('id', currentUser.id).single();
             if (profileError) {
-                console.error("Error fetching profile:", profileError);
-                toast.error("Failed to load profile data.");
-                setProfile(null);
-                setUsername('');
+                toast.error("Failed to load profile data."); setProfile(null); setUsername('');
             } else if (profileData) {
                 setProfile(profileData as UserProfile);
                 setUsername(profileData.username || '');
             }
             setIsLoading(false);
         };
-
         fetchUserData();
     }, []);
 
     const handleSubmit = async (e: FormEvent<HTMLFormElement>) => {
         e.preventDefault();
         if (username === profile?.username) {
-            toast.info("Username hasn't changed");
-            return;
+            toast.info("Username hasn't changed"); return;
         }
-
         startTransition(async () => {
             const formData = new FormData();
             formData.append('username', username);
-
             const result = await handleUpdateUsername(formData);
-
             if (result.status === "error" || result.status === "warning") {
                 toast.error(result.message);
             } else {
                 toast.success(result.message);
-                if (profile) {
-                    setProfile({ ...profile, username: username });
-                }
+                if (profile) { setProfile({ ...profile, username: username }); }
             }
         });
     };
 
     if (isLoading) {
-        return <div className="container mx-auto py-8 text-center text-foreground">Loading profile...</div>;
+        return <div className="w-full max-w-4xl mx-auto py-12 text-center text-foreground">Loading profile...</div>;
     }
 
     if (!user || !profile) {
         return (
-            <div className="container mx-auto py-8 text-center text-foreground">
+            <div className="w-full max-w-4xl mx-auto py-12 px-4 text-center text-foreground">
                 <p className="mb-4">You need to be logged in to view this page</p>
-                <Link href="/login">
-                    <Button>Login</Button>
-                </Link>
+                <Link href="/login"><Button>Login</Button></Link>
             </div>
         );
     }
 
     return (
-        <div className="container mx-auto py-8 text-foreground max-w-lg">
+        // CONTAINER UTAMA: Konsisten dengan halaman lain
+        <div className="w-full max-w-4xl mx-auto py-8 px-4 md:px-8 text-foreground">
             <Toaster richColors theme="dark"/>
-            <h1 className="text-3xl font-bold mb-6">Edit Profile</h1>
+            
+            <h1 className="text-2xl md:text-3xl font-bold mb-6 border-b border-muted pb-4 text-center md:text-left">
+                Edit Profile
+            </h1>
 
-            <form onSubmit={handleSubmit} className="space-y-6 p-6 rounded-lg border border-muted">
+            <form onSubmit={handleSubmit} className="space-y-6 bg-[#2a2a2a] p-4 sm:p-8 rounded-lg border border-muted shadow-sm">
                 <div className="space-y-2">
                     <Label htmlFor="email">Email</Label>
                     <Input
@@ -112,7 +96,7 @@ export default function ProfilePage() {
                         value={profile.email}
                         readOnly
                         disabled
-                        className="bg-muted border-muted cursor-not-allowed"
+                        className="bg-muted border-muted cursor-not-allowed text-muted-foreground"
                     />
                     <p className="text-xs text-muted-foreground">Email cannot be changed</p>
                 </div>
@@ -128,15 +112,15 @@ export default function ProfilePage() {
                         required
                         minLength={3}
                         disabled={isPending}
-                        className="bg-black border border-muted text-foreground placeholder-muted-foreground focus:ring-1 focus:ring-secondary focus:border-secondary" // Styling input
+                        className="bg-black border border-muted text-foreground placeholder:text-muted-foreground focus:ring-1 focus:ring-secondary focus:border-secondary"
                     />
                 </div>
 
-                <div className="flex justify-end">
+                <div className="flex justify-end pt-2">
                     <Button
                         type="submit"
                         disabled={isPending || username === profile.username}
-                        className="bg-secondary hover:bg-secondary-hover text-foreground"
+                        className="w-full sm:w-auto bg-secondary hover:bg-secondary-hover text-foreground font-medium"
                     >
                         {isPending ? "Saving..." : "Save Changes"}
                     </Button>

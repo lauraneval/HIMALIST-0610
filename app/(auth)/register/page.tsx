@@ -4,16 +4,27 @@ import React from "react";
 
 const SignUp = async () => {
   return (
-    <div className="w-full flex mt-20 justify-center">
-      <section className="flex flex-col w-[400px]">
-        <h1 className="text-3xl w-full text-center font-bold mb-6 text">Sign <span className="text-secondary">Up</span></h1>
+    <div className="w-full flex justify-center px-4 mt-12 md:mt-20">
+      <section className="flex flex-col w-full max-w-[400px]">
+        
+        {/* Judul Responsif */}
+        <h1 className="text-3xl md:text-4xl w-full text-center font-bold mb-6">
+          Sign <span className="text-secondary">Up</span>
+        </h1>
+        
         <SignUpForm />
-        <div className="mt-2 flex items-center">
-          <h1>Already have an account?</h1>
-          <Link className="font-bold ml-2 text-secondary hover:text-secondary-hover" href="/login">
+        
+        {/* Link Bawah */}
+        <div className="mt-6 flex items-center justify-center flex-wrap text-sm md:text-base">
+          <span className="text-muted-foreground">Already have an account?</span>
+          <Link 
+            className="font-bold ml-2 text-secondary hover:text-secondary-hover transition-colors" 
+            href="/login"
+          >
             Sign In
           </Link>
         </div>
+
       </section>
     </div>
   );

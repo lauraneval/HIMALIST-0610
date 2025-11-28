@@ -79,28 +79,38 @@ export default function AddPreferenceDialog({ type, allGenres, excludeGenreIds, 
 
     return (
         <Dialog open={open} onOpenChange={onOpenChange}>
-            <DialogContent className="sm:max-w-md bg-[#1e1e1e] border border-muted text-foreground">
-                <DialogHeader>
-                    <DialogTitle>Add {type === 'like' ? 'Liked' : 'Disliked'} Genres</DialogTitle>
-                    <DialogDescription>
+            {/* PERUBAHAN RESPONSIF:
+                - w-full: Mengisi lebar di layar kecil
+                - max-w-[calc(100vw-2rem)]: Mencegah dialog menempel di tepi layar HP
+                - sm:max-w-md: Lebar tetap di layar sm ke atas
+            */}
+            <DialogContent className="w-full max-w-[calc(100vw-2rem)] sm:max-w-md bg-[#1e1e1e] border border-muted text-foreground p-4 sm:p-6 rounded-lg">
+                <DialogHeader className="text-left">
+                    <DialogTitle className="text-lg sm:text-xl text-center md:text-left xl:text-left">Add {type === 'like' ? 'Liked' : 'Disliked'} Genres</DialogTitle>
+                    <DialogDescription className="text-sm text-muted-foreground text-center md:text-left xl:text-left">
                         Select genres to add to your {type} list
                     </DialogDescription>
                 </DialogHeader>
+                
                 {/* Scrollable list of checkboxes */}
-                <ScrollArea className="max-h-[50vh] pr-4">
-                    <div className="grid grid-cols-2 gap-4 py-4">
+                <ScrollArea className="max-h-[50vh] pr-2 sm:pr-4 -mr-2 sm:-mr-4">
+                    {/* Grid 1 kolom di HP, 2 kolom di sm ke atas */}
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 py-2 sm:py-4 pr-4">
                         {availableGenres.length === 0 ? (
-                            <p className="col-span-2 text-center text-muted-foreground">No more genres to add</p>
+                            <p className="col-span-1 sm:col-span-2 text-center text-muted-foreground text-sm py-4">No more genres to add</p>
                         ) : (
                             availableGenres.map((genre) => (
-                                <div key={genre.id} className="flex items-center space-x-2">
+                                <div key={genre.id} className="flex items-center space-x-2 p-1 rounded hover:bg-muted/10">
                                     <Checkbox
                                         id={`add-${type}-${genre.id}`}
                                         checked={selectedIds.has(genre.id)}
                                         onCheckedChange={(checked) => handleCheckboxChange(genre.id, checked)}
                                         disabled={isPending}
                                     />
-                                    <Label htmlFor={`add-${type}-${genre.id}`} className="font-normal text-sm">
+                                    <Label 
+                                        htmlFor={`add-${type}-${genre.id}`} 
+                                        className="font-normal text-sm cursor-pointer flex-1"
+                                    >
                                         {genre.name}
                                     </Label>
                                 </div>
@@ -108,12 +118,13 @@ export default function AddPreferenceDialog({ type, allGenres, excludeGenreIds, 
                         )}
                     </div>
                 </ScrollArea>
-                <DialogFooter>
+                
+                <DialogFooter className="gap-2 sm:gap-0 flex-col sm:flex-row mt-4">
                     <DialogClose asChild>
                         <Button
                             type="button"
                             variant="outline"
-                            className="cursor-pointer border border-secondary hover:bg-muted-foreground hover:text-background hover:border-foreground"
+                            className="cursor-pointer border border-secondary hover:bg-muted-foreground hover:text-background hover:border-foreground w-full sm:w-auto"
                             disabled={isPending}
                             >
                                 Cancel
@@ -122,7 +133,7 @@ export default function AddPreferenceDialog({ type, allGenres, excludeGenreIds, 
                     <Button
                         onClick={handleAddSelected}
                         disabled={isPending || selectedIds.size === 0}
-                        className="bg-secondary hover:bg-secondary-hover text-foreground" // Style Add button
+                        className="bg-secondary hover:bg-secondary-hover text-foreground w-full sm:w-auto" // Style Add button
                     >
                         {isPending ? "Adding..." : `Add Selected (${selectedIds.size})`}
                     </Button>

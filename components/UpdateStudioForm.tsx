@@ -33,38 +33,57 @@ export default function UpdateStudioForm({ studio, onSuccess }: UpdateStudioForm
 
         setIsSubmitting(false);
     };
+
     return (
-        <DialogContent className="sm:max-w-md">
+        // PERBAIKAN RESPONSIF: Layout Dialog
+        <DialogContent className="w-full max-w-[calc(100vw-2rem)] sm:max-w-md bg-[#1e1e1e] border border-muted text-foreground p-6 rounded-lg">
             <form onSubmit={handleSubmit} className="space-y-4">
-                <DialogHeader>
-                    <DialogTitle>Update Studio</DialogTitle>
-                    <DialogDescription>
+                <DialogHeader className="text-left">
+                    <DialogTitle className="text-lg sm:text-xl text-center md:text-left xl:text-left">Update Studio</DialogTitle>
+                    <DialogDescription className="text-sm text-muted-foreground text-center md:text-left xl:text-left">
                         Edit the name for studio: {studio.name}
                     </DialogDescription>
                 </DialogHeader>
+                
                 <div className="grid w-full gap-4">
                     <div className="grid w-full gap-1.5">
                         <Label htmlFor="name">New name</Label>
-                        <Input id="name" name="name" placeholder="Insert new studio name" required defaultValue={studio.name} disabled={isSubmitting}/>
+                        <Input 
+                            id="name" 
+                            name="name" 
+                            placeholder="Insert new studio name" 
+                            required 
+                            defaultValue={studio.name} 
+                            disabled={isSubmitting}
+                            // Styling konsisten
+                            className="bg-[#1e1e1e] border-muted text-foreground focus:ring-secondary focus:border-secondary"
+                        />
                         <input type="hidden" name="id" value={studio.id} />
                     </div>
                 </div>
-                <DialogFooter>
-                <DialogClose asChild>
-                    <Button
-                        type="button"
-                        variant="outline"
-                        className="cursor-pointer border border-secondary hover:bg-muted-foreground hover:text-background hover:border-foreground"
+
+                {/* Footer Responsif */}
+                <DialogFooter className="gap-2 sm:gap-0 flex-col sm:flex-row mt-2">
+                    <DialogClose asChild>
+                        <Button
+                            type="button"
+                            variant="outline"
+                            className="w-full sm:w-auto cursor-pointer border border-secondary hover:bg-muted-foreground hover:text-background hover:border-foreground text-foreground"
+                            disabled={isSubmitting}
+                        >
+                            Cancel
+                        </Button>
+                    </DialogClose>
+                    <Button 
+                        type="submit" 
+                        variant="secondary" 
+                        className="w-full sm:w-auto cursor-pointer hover:bg-secondary-hover text-foreground" 
                         disabled={isSubmitting}
                     >
-                        Cancel
+                        {isSubmitting ? "Updating..." : "Update"}
                     </Button>
-                </DialogClose>
-                <Button type="submit" variant="secondary" className="cursor-pointer hover:bg-secondary-hover" disabled={isSubmitting}>
-                    {isSubmitting ? "Updating..." : "Update"}
-                </Button>
-            </DialogFooter>
+                </DialogFooter>
             </form>
         </DialogContent>
-    )
+    );
 }
