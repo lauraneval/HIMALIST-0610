@@ -1,5 +1,5 @@
 
-import type { Tables } from '@/types/database4';
+import type { Tables } from '@/types/database';
 
 export type Anime = Tables<'anime'>;
 export type Genre = Tables<'genre'>;
