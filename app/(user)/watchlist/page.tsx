@@ -8,11 +8,11 @@ import Image from "next/image";
 import { Input } from "@/components/ui/input";
 import { toast, Toaster } from "sonner";
 import { WatchlistItemWithDetails } from "@/lib/types";
-import { handleRemoveFromHistory } from "@/actions/auth";
 import { Button } from "@/components/ui/button";
 import { Trash2, X } from "lucide-react";
 import { useRouter } from "next/navigation";
 import clsx from "clsx";
+import { handleRemoveFromHistory } from "@/actions/history";
 
 export default function WatchlistPage() {
     const [user, setUser] = useState<User | null>(null);
@@ -173,7 +173,7 @@ export default function WatchlistPage() {
                 <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-4">
                     {filteredWatchlist.map((item) => (
                         item.anime && (
-                            <div
+                            <button
                                 key={item.id}
                                 onClick={() => handleCardClick(item)}
                                 className={clsx(
@@ -210,7 +210,7 @@ export default function WatchlistPage() {
                                             <Trash2 className="h-10 w-10 text-destructive" />
                                         )}
                                 </div>
-                            </div>
+                            </button>
                         )
                     ))}
                 </div>

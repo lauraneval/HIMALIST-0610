@@ -12,7 +12,7 @@ export async function handleAddPreferences(genreId: number, type: 'like' | 'disl
         return { status: "error", message: authResult.error };
     }
 
-    if (!genreId || isNaN(genreId) || genreId <= 0) {
+    if (!genreId || Number.isNaN(genreId) || genreId <= 0) {
         return { status: "error", message: "Invalid genre id" };
     }
 
@@ -70,7 +70,7 @@ export async function handleRemovePreferences(preferenceId: number): Promise<Act
         return { status: "error", message: authResult.error };
     }
 
-    if (!preferenceId || isNaN(preferenceId) || preferenceId <= 0) {
+    if (!preferenceId || Number.isNaN(preferenceId) || preferenceId <= 0) {
         return { status: "error", message: "Invalid preference id" };
     }
 

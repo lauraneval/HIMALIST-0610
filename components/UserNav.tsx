@@ -39,7 +39,7 @@ export default function UserNav() {
         <>
             {/* Overlay Hitam (Hanya Mobile saat sidebar terbuka) */}
             {isOpen && (
-                <div
+                <button
                     className="fixed inset-0 bg-black/50 z-40 md:hidden"
                     onClick={closeSidebar}
                 />

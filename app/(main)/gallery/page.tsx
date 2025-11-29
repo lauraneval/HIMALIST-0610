@@ -103,7 +103,7 @@ export default function GalleryPage() {
 
             // Filter Studio
             if (selectedStudioId !== "all") {
-                query = query.eq('studio_id', parseInt(selectedStudioId));
+                query = query.eq('studio_id', Number.parseInt(selectedStudioId));
             }
 
             // Pagination & Sorting

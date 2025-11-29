@@ -46,7 +46,7 @@ export async function handleDeleteStudio(studioId: number): Promise<ActionRespon
         return { status: "error", message: authResult.error };
     }
 
-    if (!studioId || isNaN(studioId) || studioId <= 0) {
+    if (!studioId || Number.isNaN(studioId) || studioId <= 0) {
         return { status: "error", message: "Invalid studio id" };
     }
 
@@ -83,7 +83,7 @@ export async function handleUpdateStudio(formData: FormData): Promise<ActionResp
     const name = formData.get('name') as string;
 
     const studioId = Number(id);
-    if (!id || isNaN(studioId) || studioId <= 0) {
+    if (!id || Number.isNaN(studioId) || studioId <= 0) {
         return { status: "error", message: "Invalid studio id" };
     }
 

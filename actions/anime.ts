@@ -25,7 +25,7 @@ export async function handleAddAnime(formData: FormData): Promise<ActionResponse
     }
 
     const studioId = Number(studioIdStr);
-    if (isNaN(studioId) || studioId <= 0) {
+    if (Number.isNaN(studioId) || studioId <= 0) {
         return { status: "error", message: "Invalid studio selected" };
     }
 
@@ -57,7 +57,7 @@ export async function handleAddAnime(formData: FormData): Promise<ActionResponse
         if (genreIds && genreIds.length > 0) {
             const genresToInsert = genreIds
                 .map((genreId) => Number(genreId))
-                .filter((id) => !isNaN(id) && id > 0)
+                .filter((id) => !Number.isNaN(id) && id > 0)
                 .map((genreId) => ({
                     anime_id: newAnimeId,
                     genre_id: genreId
@@ -100,7 +100,7 @@ export async function handleUpdateAnime(formData: FormData): Promise<ActionRespo
     const genreIds = formData.getAll('genre_ids') as string[];
 
     const animeId = Number(id);
-    if (!id || isNaN(animeId) || animeId <= 0) {
+    if (!id || Number.isNaN(animeId) || animeId <= 0) {
         return { status: "error", message: "Invalid anime id" };
     }
 
@@ -109,7 +109,7 @@ export async function handleUpdateAnime(formData: FormData): Promise<ActionRespo
     }
 
     const studioId = Number(studioIdStr);
-    if (isNaN(studioId) || studioId <= 0) {
+    if (Number.isNaN(studioId) || studioId <= 0) {
         return { status: "error", message: "Invalid studio selected" };
     }
 
@@ -145,7 +145,7 @@ export async function handleUpdateAnime(formData: FormData): Promise<ActionRespo
         if (genreIds && genreIds.length > 0) {
             const genresToInsert = genreIds
                 .map((genreId) => Number(genreId))
-                .filter((id) => !isNaN(id) && id > 0)
+                .filter((id) => !Number.isNaN(id) && id > 0)
                 .map((genreId) => ({
                     anime_id: animeId,
                     genre_id: genreId
@@ -178,7 +178,7 @@ export async function handleDeleteAnime(animeId: number): Promise<ActionResponse
         return { status: "error", message: authResult.error };
     }
 
-    if (!animeId || isNaN(animeId) || animeId <= 0) {
+    if (!animeId || Number.isNaN(animeId) || animeId <= 0) {
         return { status: "error", message: "Invalid anime id" };
     }
 

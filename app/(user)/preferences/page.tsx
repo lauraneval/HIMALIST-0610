@@ -10,7 +10,7 @@ import { toast, Toaster } from "sonner";
 import { PreferenceWithGenre, Genre } from "@/lib/types";
 import AddPreferenceDialog from "@/components/AddPreferenceDialog";
 import { X } from "lucide-react";
-import { handleRemovePreferences } from "@/actions/auth";
+import { handleRemovePreferences } from "@/actions/preference";
 
 export default function PreferencesPage() {
     // ... (state dan logic sama persis, saya sembunyikan biar ringkas) ...
@@ -99,8 +99,8 @@ export default function PreferencesPage() {
                     <section>
                         <div className="flex justify-between items-center mb-4 border-b border-muted pb-2">
                             <h2 className="text-xl md:text-2xl font-semibold text-foreground flex items-center gap-2">
-                                <span className="w-3 h-3 rounded-full bg-green-500 inline-block"></span> 
-                                Liked
+                                <span className="w-3 h-3 rounded-full bg-green-500 inline-block"></span>
+                                <span>Liked</span>
                             </h2>
                             <Button 
                                 onClick={() => setAddLikedOpen(true)}
@@ -140,7 +140,7 @@ export default function PreferencesPage() {
                          <div className="flex justify-between items-center mb-4 border-b border-muted pb-2">
                             <h2 className="text-xl md:text-2xl font-semibold text-foreground flex items-center gap-2">
                                 <span className="w-3 h-3 rounded-full bg-red-500 inline-block"></span>
-                                Disliked
+                                <span>Disliked</span>
                             </h2>
                             <Button 
                                 onClick={() => setAddDislikedOpen(true)}

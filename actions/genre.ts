@@ -51,7 +51,7 @@ export async function handleUpdateGenre(formData: FormData): Promise<ActionRespo
     const name = formData.get('name') as string;
 
     const genreId = Number(id);
-    if (!id || isNaN(genreId) || genreId <= 0) {
+    if (!id || Number.isNaN(genreId) || genreId <= 0) {
         return { status: "error", message: "Invalid genre id" };
     }
 
@@ -88,7 +88,7 @@ export async function handleDeleteGenre(genreId: number): Promise<ActionResponse
         return { status: "error", message: authResult.error };
     }
 
-    if (!genreId || isNaN(genreId) || genreId <= 0) {
+    if (!genreId || Number.isNaN(genreId) || genreId <= 0) {
         return { status: "error", message: "Invalid genre id" };
     }
 

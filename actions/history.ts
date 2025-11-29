@@ -12,7 +12,7 @@ export async function handleAddToHistory(animeId: number): Promise<ActionRespons
         return { status: "error", message: authResult.error };
     }
 
-    if (!animeId || isNaN(animeId) || animeId <= 0) {
+    if (!animeId || Number.isNaN(animeId) || animeId <= 0) {
         return { status: "error", message: "Invalid anime id" };
     }
 
@@ -64,7 +64,7 @@ export async function handleRemoveFromHistory(historyId: number): Promise<Action
         return { status: "error", message: authResult.error };
     }
 
-    if (!historyId || isNaN(historyId) || historyId <= 0) {
+    if (!historyId || Number.isNaN(historyId) || historyId <= 0) {
         return { status: "error", message: "Invalid history id" };
     }
 
