@@ -48,7 +48,7 @@ export async function getAnimeRecommendations(
                 // Only destructure the 'score', ignore the key (genreId)
                 .filter(([, score]) => score > 0)
                 // Only destructure the 'genreId', ignore the value (score)
-                .map(([genreId]) => parseInt(genreId, 10));
+                .map(([genreId]) => Number.parseInt(genreId, 10));
         }
 
         // Handle case where user has no profile or no positive scores yet (fallback needed)

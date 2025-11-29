@@ -3,19 +3,27 @@
 import { revalidatePath } from "next/cache";
 import { requireAdmin, createAdminClient } from "@/utils/auth";
 import type { ActionResponse } from "@/lib/types";
+import { 
+    validateId, 
+    validateIdFromString, 
+    validateName, 
+    getErrorMessage,
+    handleDuplicateError,
+    handleDuplicateErrorForUpdate,
+    checkAuthResult
+} from "@/lib/helpers";
 
 export async function handleAddGenre(formData: FormData): Promise<ActionResponse> {
     const authResult = await requireAdmin();
-    
-    if (!authResult.success) {
-        return { status: "error", message: authResult.error };
-    }
+    const authCheck = checkAuthResult(authResult);
+    if (authCheck) return authCheck;
 
     const supabaseAdmin = await createAdminClient();
     const name = formData.get('name') as string;
 
-    if (!name?.trim()) {
-        return { status: "error", message: "The genre name cannot be empty" };
+    const nameValidation = validateName(name, "genre");
+    if (!nameValidation.valid) {
+        return { status: "error", message: nameValidation.error! };
     }
 
     try {
@@ -24,9 +32,9 @@ export async function handleAddGenre(formData: FormData): Promise<ActionResponse
             .insert({ name: name.trim() });
 
         if (insertError) {
-            if (insertError.code === '23505') {
-                return { status: "error", message: "A genre with that name already exists" };
-            }
+            const duplicateError = handleDuplicateError(insertError, "genre");
+            if (duplicateError) return duplicateError;
+            
             console.error("Supabase insert error:", insertError.message);
             return { status: "error", message: "Failed to add genre to database" };
         }
@@ -35,40 +43,39 @@ export async function handleAddGenre(formData: FormData): Promise<ActionResponse
         return { status: "success", message: "Genre added successfully" };
     } catch (error) {
         console.error("Unexpected error in handleAddGenre:", error);
-        return { status: "error", message: "An unexpected error occurred" };
+        return { status: "error", message: getErrorMessage(error) };
     }
 }
 
 export async function handleUpdateGenre(formData: FormData): Promise<ActionResponse> {
     const authResult = await requireAdmin();
-    
-    if (!authResult.success) {
-        return { status: "error", message: authResult.error };
-    }
+    const authCheck = checkAuthResult(authResult);
+    if (authCheck) return authCheck;
 
     const supabaseAdmin = await createAdminClient();
     const id = formData.get('id') as string;
     const name = formData.get('name') as string;
 
-    const genreId = Number(id);
-    if (!id || Number.isNaN(genreId) || genreId <= 0) {
-        return { status: "error", message: "Invalid genre id" };
+    const idValidation = validateIdFromString(id, "genre");
+    if (!idValidation.valid) {
+        return { status: "error", message: idValidation.error! };
     }
 
-    if (!name?.trim()) {
-        return { status: "error", message: "The genre name cannot be empty" };
+    const nameValidation = validateName(name, "genre");
+    if (!nameValidation.valid) {
+        return { status: "error", message: nameValidation.error! };
     }
 
     try {
         const { error: updateError } = await supabaseAdmin
             .from("genre")
             .update({ name: name.trim() })
-            .eq('id', genreId);
+            .eq('id', idValidation.id!);
 
         if (updateError) {
-            if (updateError.code === '23505') {
-                return { status: "error", message: "Another genre with that name already exists" };
-            }
+            const duplicateError = handleDuplicateErrorForUpdate(updateError, "genre");
+            if (duplicateError) return duplicateError;
+            
             console.error("Supabase update error:", updateError.message);
             return { status: "error", message: "Failed to update genre in database" };
         }
@@ -77,19 +84,18 @@ export async function handleUpdateGenre(formData: FormData): Promise<ActionRespo
         return { status: "success", message: "Genre updated successfully" };
     } catch (error) {
         console.error("Unexpected error in handleUpdateGenre:", error);
-        return { status: "error", message: "An unexpected error occurred" };
+        return { status: "error", message: getErrorMessage(error) };
     }
 }
 
 export async function handleDeleteGenre(genreId: number): Promise<ActionResponse> {
     const authResult = await requireAdmin();
-    
-    if (!authResult.success) {
-        return { status: "error", message: authResult.error };
-    }
+    const authCheck = checkAuthResult(authResult);
+    if (authCheck) return authCheck;
 
-    if (!genreId || Number.isNaN(genreId) || genreId <= 0) {
-        return { status: "error", message: "Invalid genre id" };
+    const idValidation = validateId(genreId, "genre");
+    if (!idValidation.valid) {
+        return { status: "error", message: idValidation.error! };
     }
 
     const supabaseAdmin = await createAdminClient();
@@ -109,6 +115,6 @@ export async function handleDeleteGenre(genreId: number): Promise<ActionResponse
         return { status: "success", message: "Genre deleted successfully" };
     } catch (error) {
         console.error("Unexpected error in handleDeleteGenre:", error);
-        return { status: "error", message: "An unexpected error occurred" };
+        return { status: "error", message: getErrorMessage(error) };
     }
 }

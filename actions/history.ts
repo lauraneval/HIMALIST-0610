@@ -4,16 +4,20 @@ import { revalidatePath } from "next/cache";
 import { requireAuth } from "@/utils/auth";
 import { calculateAndSaveUserProfile } from "./profile";
 import type { ActionResponse } from "@/lib/types";
+import { validateId, getErrorMessage, checkAuthResultWithUser } from "@/lib/helpers";
 
 export async function handleAddToHistory(animeId: number): Promise<ActionResponse> {
     const authResult = await requireAuth();
+    const authCheck = checkAuthResultWithUser(authResult);
+    if (authCheck) return authCheck;
 
-    if (!authResult.success || !authResult.user) {
-        return { status: "error", message: authResult.error };
+    const idValidation = validateId(animeId, "anime");
+    if (!idValidation.valid) {
+        return { status: "error", message: idValidation.error! };
     }
 
-    if (!animeId || Number.isNaN(animeId) || animeId <= 0) {
-        return { status: "error", message: "Invalid anime id" };
+    if (!authResult.supabase || !authResult.user) {
+        return { status: "error", message: "Authentication failed" };
     }
 
     try {
@@ -43,7 +47,7 @@ export async function handleAddToHistory(animeId: number): Promise<ActionRespons
             return { status: "error", message: "Failed to add history to database" };
         }
 
-        const profileResult = await calculateAndSaveUserProfile(authResult.user.id);
+        const profileResult = await calculateAndSaveUserProfile(authResult.user!.id);
         if (profileResult.status === "error") {
             console.error("Failed to update profile after adding history:", profileResult.message);
         }
@@ -51,21 +55,23 @@ export async function handleAddToHistory(animeId: number): Promise<ActionRespons
         revalidatePath("/anime");
         return { status: "success", message: "Added to watched history" };
     } catch (error) {
-        const errorMessage = error instanceof Error ? error.message : "An unexpected error occurred";
-        console.error("Error in handleAddToHistory:", errorMessage);
-        return { status: "error", message: errorMessage };
+        console.error("Error in handleAddToHistory:", error);
+        return { status: "error", message: getErrorMessage(error) };
     }
 }
 
 export async function handleRemoveFromHistory(historyId: number): Promise<ActionResponse> {
     const authResult = await requireAuth();
+    const authCheck = checkAuthResultWithUser(authResult);
+    if (authCheck) return authCheck;
 
-    if (!authResult.success || !authResult.user) {
-        return { status: "error", message: authResult.error };
+    const idValidation = validateId(historyId, "history");
+    if (!idValidation.valid) {
+        return { status: "error", message: idValidation.error! };
     }
 
-    if (!historyId || Number.isNaN(historyId) || historyId <= 0) {
-        return { status: "error", message: "Invalid history id" };
+    if (!authResult.supabase || !authResult.user) {
+        return { status: "error", message: "Authentication failed" };
     }
 
     try {
@@ -87,8 +93,7 @@ export async function handleRemoveFromHistory(historyId: number): Promise<Action
         revalidatePath("/watchlist");
         return { status: "success", message: "Removed from watchlist" };
     } catch (error) {
-        const errorMessage = error instanceof Error ? error.message : "An unexpected error occurred";
-        console.error("Error in handleRemoveFromHistory:", errorMessage);
-        return { status: "error", message: errorMessage };
+        console.error("Error in handleRemoveFromHistory:", error);
+        return { status: "error", message: getErrorMessage(error) };
     }
 }

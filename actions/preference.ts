@@ -4,20 +4,24 @@ import { revalidatePath } from "next/cache";
 import { requireAuth } from "@/utils/auth";
 import { calculateAndSaveUserProfile } from "./profile";
 import type { ActionResponse } from "@/lib/types";
+import { validateId, getErrorMessage, checkAuthResultWithUser } from "@/lib/helpers";
 
 export async function handleAddPreferences(genreId: number, type: 'like' | 'dislike'): Promise<ActionResponse> {
     const authResult = await requireAuth();
+    const authCheck = checkAuthResultWithUser(authResult);
+    if (authCheck) return authCheck;
 
-    if (!authResult.success || !authResult.user) {
-        return { status: "error", message: authResult.error };
-    }
-
-    if (!genreId || Number.isNaN(genreId) || genreId <= 0) {
-        return { status: "error", message: "Invalid genre id" };
+    const idValidation = validateId(genreId, "genre");
+    if (!idValidation.valid) {
+        return { status: "error", message: idValidation.error! };
     }
 
     if (type !== 'like' && type !== 'dislike') {
         return { status: "error", message: "Invalid preference type" };
+    }
+
+    if (!authResult.supabase || !authResult.user) {
+        return { status: "error", message: "Authentication failed" };
     }
 
     try {
@@ -49,7 +53,7 @@ export async function handleAddPreferences(genreId: number, type: 'like' | 'disl
             return { status: "error", message: "Failed to add preference to database" };
         }
 
-        const profileResult = await calculateAndSaveUserProfile(authResult.user.id);
+        const profileResult = await calculateAndSaveUserProfile(authResult.user!.id);
         if (profileResult.status === "error") {
             console.error("Failed to update profile after adding preference:", profileResult.message);
         }
@@ -57,21 +61,23 @@ export async function handleAddPreferences(genreId: number, type: 'like' | 'disl
         revalidatePath("/preferences");
         return { status: "success", message: `Genre added to ${type} list` };
     } catch (error) {
-        const errorMessage = error instanceof Error ? error.message : "An unexpected error occurred";
-        console.error("Error in handleAddPreferences:", errorMessage);
-        return { status: "error", message: errorMessage };
+        console.error("Error in handleAddPreferences:", error);
+        return { status: "error", message: getErrorMessage(error) };
     }
 }
 
 export async function handleRemovePreferences(preferenceId: number): Promise<ActionResponse> {
     const authResult = await requireAuth();
+    const authCheck = checkAuthResultWithUser(authResult);
+    if (authCheck) return authCheck;
 
-    if (!authResult.success || !authResult.user) {
-        return { status: "error", message: authResult.error };
+    const idValidation = validateId(preferenceId, "preference");
+    if (!idValidation.valid) {
+        return { status: "error", message: idValidation.error! };
     }
 
-    if (!preferenceId || Number.isNaN(preferenceId) || preferenceId <= 0) {
-        return { status: "error", message: "Invalid preference id" };
+    if (!authResult.supabase || !authResult.user) {
+        return { status: "error", message: "Authentication failed" };
     }
 
     try {
@@ -93,8 +99,7 @@ export async function handleRemovePreferences(preferenceId: number): Promise<Act
         revalidatePath("/preferences");
         return { status: "success", message: "Preference removed" };
     } catch (error) {
-        const errorMessage = error instanceof Error ? error.message : "An unexpected error occurred";
-        console.error("Error in handleRemovePreferences:", errorMessage);
-        return { status: "error", message: errorMessage };
+        console.error("Error in handleRemovePreferences:", error);
+        return { status: "error", message: getErrorMessage(error) };
     }
 }
