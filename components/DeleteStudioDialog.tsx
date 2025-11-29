@@ -3,32 +3,31 @@
 import { Button } from "./ui/button";
 import { useState } from "react";
 import { toast } from "sonner";
-import { Studio } from "@/lib/types";
-import { handleDeleteStudio } from "@/actions/auth";
+import { DeleteStudioProps } from "@/lib/types";
 import { Dialog, DialogClose, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "./ui/dialog";
-
-type DeleteStudioProps = {
-    studio: Studio;
-    open: boolean;
-    onOpenChange: (open: boolean) => void;
-    onSuccess: () => void;
-};
+import { handleDeleteStudio } from "@/actions/studio";
 
 export default function DeleteStudioDialog({ studio, open, onOpenChange, onSuccess }: DeleteStudioProps){
     const [isDeleting, setIsDeleting] = useState(false);
 
     const onDelete = async () => {
         setIsDeleting(true);
-        const result = await handleDeleteStudio(studio.id);
+        try {
+            const result = await handleDeleteStudio(studio.id);
 
-        if (result.status === "error") {
-            toast.error(result.message);
-        } else {
-            toast.success(result.message);
-            onSuccess();
+            if (result.status === "error" || result.status === "warning") {
+                toast.error(result.message);
+            } else {
+                toast.success(result.message);
+                onSuccess();
+                onOpenChange(false);
+            }
+        } catch (error) {
+            toast.error("An unexpected error occurred");
+            console.error("Delete studio error:", error);
+        } finally {
+            setIsDeleting(false);
         }
-        setIsDeleting(false);
-        onOpenChange(false);
     }
 
     return (

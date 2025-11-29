@@ -1,6 +1,6 @@
 "use client";
 
-import { Studio, Genre, AnimeWithDetails } from "@/lib/types";
+import { UpdateAnimeFormProps } from "@/lib/types";
 import { DialogClose, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "./ui/dialog";
 import { Label } from "./ui/label";
 import { Input } from "./ui/input";
@@ -13,14 +13,7 @@ import { Check, ChevronsUpDown } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from "@/components/ui/command";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
-import { handleUpdateAnime } from "@/actions/auth";
-
-type UpdateAnimeFormProps = {
-    anime: AnimeWithDetails;
-    studios: Studio[];
-    genres: Genre[];
-    onSuccess: () => void;
-};
+import { handleUpdateAnime } from "@/actions/anime";
 
 export default function UpdateAnimeForm({ anime, studios, genres, onSuccess }: UpdateAnimeFormProps){
     const [isSubmitting, setIsSubmitting] = useState(false);
@@ -45,23 +38,30 @@ export default function UpdateAnimeForm({ anime, studios, genres, onSuccess }: U
     const handleSubmit = async (e: FormEvent<HTMLFormElement>) => {
         e.preventDefault();
         setIsSubmitting(true);
-        const formData = new FormData(e.currentTarget);
         
-        // Hapus genre_ids lama dan tambahkan yang baru dari state
-        formData.delete('genre_ids');
-        selectedGenreIds.forEach(id => {
-            formData.append('genre_ids', id);
-        });
+        try {
+            const formData = new FormData(e.currentTarget);
+            
+            // Hapus genre_ids lama dan tambahkan yang baru dari state
+            formData.delete('genre_ids');
+            selectedGenreIds.forEach(id => {
+                formData.append('genre_ids', id);
+            });
 
-        const result = await handleUpdateAnime(formData);
+            const result = await handleUpdateAnime(formData);
 
-        if (result.status === "error" || result.status === "warning") {
-            toast.error(result.message);
-        } else {
-            toast.success(result.message);
-            onSuccess();
+            if (result.status === "error" || result.status === "warning") {
+                toast.error(result.message);
+            } else {
+                toast.success(result.message);
+                onSuccess();
+            }
+        } catch (error) {
+            toast.error("An unexpected error occurred");
+            console.error("Update anime error:", error);
+        } finally {
+            setIsSubmitting(false);
         }
-        setIsSubmitting(false);
     };
 
     return (

@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { createClient } from "@/utils/supabase/client";
 import Link from "next/link";
 import Image from "next/image";
@@ -12,125 +12,150 @@ import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { DropdownMenu, DropdownMenuCheckboxItem, DropdownMenuContent, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { ListFilter } from "lucide-react";
-import { useDebounce } from "@uidotdev/usehooks";
-
-const PaginationControls = ({
-    currentPage,
-    totalPages,
-    onPageChange
-}: {
-    currentPage: number,
-    totalPages: number,
-    onPageChange: (page: number) => void
-}) => {
-    return (
-        <div className="flex justify-center items-center gap-4 mt-8 pb-4">
-            <Button
-                variant="outline"
-                size="sm"
-                onClick={() => onPageChange(currentPage - 1)}
-                disabled={currentPage <= 1}
-                className="border-neutral-700 hover:bg-neutral-800 text-foreground"
-            >
-                Previous
-            </Button>
-            <span className="text-sm text-neutral-400">
-                Page <span className="text-foreground font-bold">{currentPage}</span> of {totalPages}
-            </span>
-            <Button
-                variant="outline"
-                size="sm"
-                onClick={() => onPageChange(currentPage + 1)}
-                disabled={currentPage >= totalPages}
-                className="border-neutral-700 hover:bg-neutral-800 text-foreground"
-            >
-                Next
-            </Button>
-        </div>
-    );
-};
+import { PaginationControls } from "@/components/PaginationControls";
+import { useDebounce } from "@/app/hooks/useDebounce";
+import { usePagination } from "@/app/hooks/usePagination";
 
 export default function GalleryPage() {
-    const [animeList, setAnimeList] = useState<AnimeWithDetails[]>([]);
-    const [allGenres, setAllGenres] = useState<Genre[]>([]);
-    const [allStudios, setAllStudios] = useState<Studio[]>([]);
-    const [isLoading, setIsLoading] = useState(true);
-
-    const [searchQuery, setSearchQuery] = useState("");
-    const debouncedSearch = useDebounce(searchQuery, 500);
-
+    const [animes, setAnime] = useState<AnimeWithDetails[]>([]);
+    const [studios, setStudio] = useState<Studio[]>([]);
+    const [genres, setGenre] = useState<Genre[]>([]);
     const [selectedGenreIds, setSelectedGenreIds] = useState<Set<number>>(new Set());
     const [selectedStudioId, setSelectedStudioId] = useState<string>("all");
+    const [loading, setLoading] = useState(false);
+    const [total, setTotal] = useState(0);
 
-    const [currentPage, setCurrentPage] = useState(1);
-    const [itemsPerPage] = useState(18);
-    const [totalCount, setTotalCount] = useState(0);
-
+    // --- CUSTOM HOOKS INTEGRATION ---
+    const [search, setSearch] = useState("");
+    const debouncedSearch = useDebounce(search, 500); // Hook Debounce
+    
+    // Hook Pagination (default 20 item per halaman)
+    const { page, limit, onPageChange, resetPage, getTotalPages } = usePagination(24);
+    
+    const supabase = createClient();
+    
+    // Reset halaman ke 1 jika pencarian berubah
     useEffect(() => {
-        const fetchMetadata = async () => {
-            const supabase = createClient();
-            const { data: genres } = await supabase.from('genre').select('*').order('name');
-            const { data: studios } = await supabase.from('studio').select('*').order('name');
+        resetPage();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [debouncedSearch]);
 
-            if (genres) setAllGenres(genres);
-            if (studios) setAllStudios(studios);
-        };
-        fetchMetadata();
-    }, []);
+    const fetchAnime = useCallback(async () => {
+        setLoading(true);
+        try {
+            let validAnimeIds: number[] | null = null;
 
-    useEffect(() => {
-        setCurrentPage(1);
-    }, [debouncedSearch, selectedGenreIds, selectedStudioId]);
+            // --- LOGIKA FILTER GENRE (AND) ---
+            if (selectedGenreIds.size > 0) {
+                const genreIds = Array.from(selectedGenreIds);
+                
+                // 1. Cari di tabel pivot
+                // Kita cari semua baris di anime_genres yang genre_id-nya termasuk dalam pilihan
+                const { data: pivotData, error: pivotError } = await supabase
+                    .from('anime_genres')
+                    .select('anime_id')
+                    .in('genre_id', genreIds);
 
-    useEffect(() => {
-        const fetchAnime = async () => {
-            setIsLoading(true);
-            const supabase = createClient();
+                if (pivotError) throw pivotError;
 
-            const from = (currentPage - 1) * itemsPerPage;
-            const to = from + itemsPerPage - 1;
+                // 2. Hitung kemunculan setiap anime_id
+                // Jika kita pilih 2 genre, anime yang valid harus muncul 2 kali di hasil query ini
+                const animeCountMap = new Map<number, number>();
+                pivotData?.forEach(row => {
+                    const currentCount = animeCountMap.get(row.anime_id) || 0;
+                    animeCountMap.set(row.anime_id, currentCount + 1);
+                });
 
-            try {
-                let query = supabase
-                    .from('anime')
-                    .select('*, studio(*), genre!inner(*)', { count: 'exact' });
-
-                if (debouncedSearch) {
-                    query = query.ilike('name', `%${debouncedSearch}%`);
+                // 3. Filter anime_id yang jumlahnya sama dengan jumlah genre yang dipilih
+                validAnimeIds = [];
+                for (const [animeId, count] of animeCountMap.entries()) {
+                    if (count === genreIds.length) {
+                        validAnimeIds.push(animeId);
+                    }
                 }
 
-                if (selectedStudioId !== "all") {
-                    query = query.eq('studio_id', parseInt(selectedStudioId));
+                // Jika tidak ada anime yang cocok dengan semua genre, langsung set kosong & return
+                if (validAnimeIds.length === 0) {
+                    setAnime([]);
+                    setTotal(0);
+                    setLoading(false);
+                    return;
                 }
-
-                if (selectedGenreIds.size > 0) {
-                    const ids = Array.from(selectedGenreIds);
-                    query = query.in('genre.id', ids);
-                }
-
-                query = query.order('name', { ascending: true }).range(from, to);
-
-                const { data, error, count } = await query;
-
-                if (error) throw error;
-
-                setAnimeList(data as AnimeWithDetails[] || []);
-                setTotalCount(count || 0);
-
-            } catch (error: unknown) {
-                console.error("Error fetching anime:", error);
-                toast.error("Failed to load anime.");
-                setAnimeList([]);
-                setTotalCount(0);
-            } finally {
-                setIsLoading(false);
             }
-        };
+            // --- AKHIR LOGIKA GENRE ---
 
+
+            // --- QUERY UTAMA ANIME ---
+            let query = supabase
+                .from('anime')
+                // Tidak perlu !inner lagi karena filter genre sudah ditangani di atas via ID
+                .select('*, studio(*), genre(*)', { count: 'exact' });
+
+            // Terapkan filter ID dari logika genre (jika ada)
+            if (validAnimeIds !== null) {
+                query = query.in('id', validAnimeIds);
+            }
+
+            // Filter Search
+            if (debouncedSearch) {
+                query = query.ilike('name', `%${debouncedSearch}%`);
+            }
+
+            // Filter Studio
+            if (selectedStudioId !== "all") {
+                query = query.eq('studio_id', parseInt(selectedStudioId));
+            }
+
+            // Pagination & Sorting
+            const from = (page - 1) * limit;
+            const to = from + limit - 1;
+            
+            query = query
+                .order('name', { ascending: true })
+                .range(from, to);
+
+            const { data, error, count } = await query;
+
+            if (error) throw error;
+
+            setAnime(data as unknown as AnimeWithDetails[] || []);
+            setTotal(count || 0);
+
+        } catch (error: unknown) {
+            console.error("Error fetching anime:", error);
+            toast.error("Failed to load anime. Please try again.");
+            setAnime([]);
+            setTotal(0);
+        } finally {
+            setLoading(false);
+        }
+    }, [page, limit, debouncedSearch, selectedStudioId, selectedGenreIds, supabase]);
+
+    // Fetch Supporting Data (Studio & Genre)
+    const fetchSupportingData = useCallback(async () => {
+        try {
+            const [{ data: studioData }, { data: genreData }] = await Promise.all([
+                supabase.from("studio").select("*").order("name"),
+                supabase.from("genre").select("*").order("name"),
+            ]);
+            setStudio(studioData || []);
+            setGenre(genreData || []);
+        } catch (err) {
+            console.error("Error fetching studios/genres:", err);
+        }
+    }, [supabase]);
+
+    // Initial Data Fetch
+    useEffect(() => {
+        fetchSupportingData();
+    }, [fetchSupportingData]);
+
+    // Fetch Anime on Change
+    useEffect(() => {
         fetchAnime();
-    }, [currentPage, itemsPerPage, debouncedSearch, selectedStudioId, selectedGenreIds]);
+    }, [fetchAnime]);
 
-    const totalPages = Math.ceil(totalCount / itemsPerPage);
+    const totalPages = getTotalPages(total); // Helper dari hook
 
     const handleGenreChange = (genreId: number, checked: boolean) => {
         setSelectedGenreIds(prev => {
@@ -144,9 +169,9 @@ export default function GalleryPage() {
         });
     };
 
-    const handlePageChange = (page: number) => {
+    const handlePageChange = () => {
         window.scrollTo({ top: 0, behavior: 'smooth' });
-        setCurrentPage(page);
+        onPageChange(page, totalPages);
     };
 
     return (
@@ -161,8 +186,8 @@ export default function GalleryPage() {
                         id="search-anime"
                         type="search"
                         placeholder="Search by name..."
-                        value={searchQuery}
-                        onChange={(e) => setSearchQuery(e.target.value)}
+                        value={search}
+                        onChange={(e) => setSearch(e.target.value)}
                         className="bg-[#1e1e1e] border border-muted text-foreground placeholder-muted focus:ring-1 focus:ring-secondary focus:border-secondary h-10 px-4"
                     />
                 </div>
@@ -177,7 +202,7 @@ export default function GalleryPage() {
                     <DropdownMenuContent className="w-56 bg-[#2a2a2a] border-muted text-foreground max-h-80 overflow-y-auto">
                         <DropdownMenuLabel>Filter by Genre</DropdownMenuLabel>
                         <DropdownMenuSeparator className="bg-muted" />
-                        {allGenres.map((genre) => (
+                        {genres.map((genre) => (
                             <DropdownMenuCheckboxItem
                                 key={genre.id}
                                 checked={selectedGenreIds.has(genre.id)}
@@ -196,7 +221,7 @@ export default function GalleryPage() {
                     </SelectTrigger>
                     <SelectContent className="bg-[#2a2a2a] border-muted text-foreground max-h-80 overflow-y-auto">
                         <SelectItem value="all" className="cursor-pointer focus:bg-muted">Studio (All)</SelectItem>
-                        {allStudios.map((studio) => (
+                        {studios.map((studio) => (
                             <SelectItem key={studio.id} value={studio.id.toString()} className="cursor-pointer focus:bg-muted">
                                 {studio.name}
                             </SelectItem>
@@ -205,16 +230,16 @@ export default function GalleryPage() {
                 </Select>
             </div>
 
-            {isLoading ? (
+            {loading ? (
                 <p className="text-muted-foreground text-center py-10">Loading anime...</p>
-            ) : animeList.length === 0 ? (
+            ) : animes.length === 0 ? (
                 <p className="text-muted-foreground text-center py-10">
                     No anime found matching your criteria.
                 </p>
             ) : (
                 <>
                     <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 gap-4">
-                        {animeList.map((anime) => (
+                        {animes.map((anime) => (
                             <Link
                                 key={anime.id}
                                 href={`/anime/${anime.slug || anime.id}`}
@@ -239,7 +264,7 @@ export default function GalleryPage() {
 
                     {totalPages > 1 && (
                         <PaginationControls
-                            currentPage={currentPage}
+                            currentPage={page}
                             totalPages={totalPages}
                             onPageChange={handlePageChange}
                         />

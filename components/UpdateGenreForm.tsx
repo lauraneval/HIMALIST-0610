@@ -6,13 +6,8 @@ import { Input } from "./ui/input";
 import { Button } from "./ui/button";
 import { FormEvent, useState } from "react";
 import { toast } from "sonner";
-import { Genre } from "@/lib/types";
-import { handleUpdateGenre } from "@/actions/auth";
-
-type UpdateGenreFormProps = {
-    genre: Genre;
-    onSuccess: () => void;
-};
+import { UpdateGenreFormProps } from "@/lib/types";
+import { handleUpdateGenre } from "@/actions/genre";
 
 export default function UpdateGenreForm({ genre, onSuccess }: UpdateGenreFormProps){
     const [isSubmitting, setIsSubmitting] = useState(false);
@@ -20,18 +15,23 @@ export default function UpdateGenreForm({ genre, onSuccess }: UpdateGenreFormPro
     const handleSubmit = async (e: FormEvent<HTMLFormElement>) => {
         e.preventDefault();
         setIsSubmitting(true);
-        const formData = new FormData(e.currentTarget);
+        
+        try {
+            const formData = new FormData(e.currentTarget);
+            const result = await handleUpdateGenre(formData);
 
-        const result = await handleUpdateGenre(formData);
-
-        if (result.status === "error") {
-            toast.error(result.message);
-        } else {
-            toast.success(result.message);
-            onSuccess();
+            if (result.status === "error" || result.status === "warning") {
+                toast.error(result.message);
+            } else {
+                toast.success(result.message);
+                onSuccess();
+            }
+        } catch (error) {
+            toast.error("An unexpected error occurred");
+            console.error("Update genre error:", error);
+        } finally {
+            setIsSubmitting(false);
         }
-
-        setIsSubmitting(false);
     };
 
     return (

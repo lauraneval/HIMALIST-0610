@@ -6,15 +6,14 @@ import React, { useEffect, useState } from "react";
 import NavbarClient from "./NavbarClient";
 import HamburgerMenu from "./Hamburger";
 import { Button } from "./ui/button";
-import { ChevronRight } from "lucide-react";
+import { ChevronLeft, ChevronRight } from "lucide-react";
 import { useSidebar } from "./SidebarContext";
 import { User } from "@supabase/supabase-js";
-import UserDropdown from "./UserDropdown";
 
 const NavbarUser = () => {
     const [user, setUser] = useState<User | null>(null);
     const [isAdmin, setIsAdmin] = useState(false);
-    const { toggleSidebar } = useSidebar();
+    const { toggleSidebar, isOpen } = useSidebar();
 
     useEffect(() => {
         const fetchData = async () => {
@@ -43,7 +42,11 @@ const NavbarUser = () => {
                         onClick={toggleSidebar}
                         className="md:hidden text-foreground hover:bg-muted"
                     >
-                        <ChevronRight size={24} />
+                        {isOpen ? (
+                            <ChevronLeft size={24} />  // Tampilkan < saat terbuka
+                        ) : (
+                            <ChevronRight size={24} /> // Tampilkan > saat tertutup
+                        )}
                     </Button>
 
                     {/* LOGO */}

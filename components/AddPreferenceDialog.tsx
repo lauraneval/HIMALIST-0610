@@ -8,7 +8,7 @@ import { Label } from "@/components/ui/label";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { toast } from "sonner";
 import { Genre } from "@/lib/types";
-import { handleAddPreferences } from "@/actions/auth";
+import { handleAddPreferences } from "@/actions/preference";
 
 type AddPreferenceDialogProps = {
     type: 'like' | 'dislike';
@@ -47,6 +47,7 @@ export default function AddPreferenceDialog({ type, allGenres, excludeGenreIds, 
 
         startTransition(async () => {
             let successCount = 0;
+            let warningCount = 0;
             const promises = Array.from(selectedIds).map(genreId =>
                 handleAddPreferences(genreId, type)
             );
@@ -56,6 +57,8 @@ export default function AddPreferenceDialog({ type, allGenres, excludeGenreIds, 
             results.forEach(result => {
                 if (result.status === 'success') {
                     successCount++;
+                } else if (result.status === 'warning') {
+                    warningCount++;
                 } else if (result.status === 'error') {
                     toast.error(result.message);
                 }
@@ -66,9 +69,17 @@ export default function AddPreferenceDialog({ type, allGenres, excludeGenreIds, 
                 setSelectedIds(new Set());
                 onSuccess();
                 onOpenChange(false);
-            } else if (results.every(r => r.status === 'info')) {
+            } else if (warningCount > 0 && results.every(r => r.status === 'warning')) {
                 toast.info("Selected genres were already in the list");
+                setSelectedIds(new Set());
                 onOpenChange(false);
+            } else if (warningCount > 0) {
+                toast.warning(`Some genres were already in the list. ${successCount > 0 ? `${successCount} genre(s) added successfully.` : ''}`);
+                if (successCount > 0) {
+                    setSelectedIds(new Set());
+                    onSuccess();
+                    onOpenChange(false);
+                }
             }
         });
     };

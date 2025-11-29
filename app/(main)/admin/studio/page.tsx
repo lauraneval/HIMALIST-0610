@@ -6,101 +6,74 @@ import DeleteStudioDialog from "@/components/DeleteStudioDialog";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogTrigger } from "@/components/ui/dialog";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuTrigger, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuGroup, DropdownMenuItem } from "@/components/ui/dropdown-menu";
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Studio } from "@/lib/types";
 import { createClient } from "@/utils/supabase/client";
 import { Ellipsis, Search } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { toast, Toaster } from "sonner";
-import { useDebounce } from "@uidotdev/usehooks";
 import { Input } from "@/components/ui/input";
-
-const PaginationControls = ({ currentPage, totalPages, onPageChange }: { currentPage: number, totalPages: number, onPageChange: (page: number) => void }) => {
-    return (
-        <div className="p-4 border-t border-border mt-auto bg-background flex justify-center items-center gap-3">
-            <Button
-                variant="outline"
-                onClick={() => onPageChange(currentPage - 1)}
-                disabled={currentPage === 1}
-                className="h-8 px-3 text-xs md:text-sm border-muted hover:bg-muted"
-            >
-                Prev
-            </Button>
-            <span className="text-sm text-muted-foreground">
-                Page <span className="text-foreground font-bold"> {currentPage} </span> of {totalPages || 1}
-            </span>
-            <Button
-                variant="outline"
-                size="sm"
-                onClick={() => onPageChange(currentPage + 1)}
-                disabled={currentPage >= totalPages}
-                className="h-8 px-3 text-xs md:text-sm border-muted hover:bg-muted"
-            >
-                Next
-            </Button>
-        </div>
-    );
-}
+import { useDebounce } from "@/app/hooks/useDebounce";
+import { PaginationControls } from "@/components/PaginationControls";
+import { usePagination } from "@/app/hooks/usePagination";
 
 export default function StudioList(){
     const [studios, setStudio] = useState<Studio[]>([]);
     const [createDialog, setCreateDialog] = useState(false);
-    const [refreshKey, setRefreshKey] = useState(0);
     const [selectedStudio, setSelectedStudio] = useState<{
         studio: Studio;
         action: 'edit' | 'delete';
     } | null>(null);
+    const [loading, setLoading] = useState(false);
+    const [total, setTotal] = useState(0);
 
-    const [searchQuery, setSearchQuery] = useState("");
-    const debouncedSearchQuery = useDebounce(searchQuery, 300);
-    const [currentPage, setCurrentPage] = useState(1);
-    const [itemsPerPage] = useState(12);
-    const [totalCount, setTotalCount] = useState(0);
-    const [isLoading, setIsLoading] = useState(true);
+     // --- CUSTOM HOOKS INTEGRATION ---
+    const [search, setSearch] = useState("");
+    const debouncedSearch = useDebounce(search, 500); // Hook Debounce
+    
+        // Hook Pagination (default 20 item per halaman)
+    const { page, limit, onPageChange, resetPage, getTotalPages } = usePagination(20);
+    
+    const supabase = createClient();
+    
+        // Reset halaman ke 1 jika pencarian berubah
+    useEffect(() => {
+        resetPage();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [debouncedSearch]);
+
+    const fetchStudio = useCallback(async () => {
+        try {
+                setLoading(true);
+                let query = supabase
+                    .from("studio")
+                    .select('*', { count: "exact" })
+                    .order("created_at", { ascending: false })
+                    .range((page - 1) * limit, page * limit - 1); // Gunakan page & limit dari hook
+    
+                if (debouncedSearch.trim() !== "") {
+                    query = query.ilike("name", `%${debouncedSearch}%`); // Gunakan debouncedSearch
+                }
+    
+                const { data, error, count } = await query;
+                if (error) throw error;
+    
+                setStudio(data || []);
+                setTotal(count || 0);
+        } catch (err: unknown) {
+                if (err instanceof Error) console.error("Error fetching studio:", err.message);
+                else console.error("Unknown error:", err);
+                toast.error("Failed to retrieve studio data");
+        } finally {
+                setLoading(false);
+        }
+    }, [page, debouncedSearch, limit, supabase]); // Dependency list bersih
 
     useEffect(() => {
-        const fetchStudio = async () => {
-            setIsLoading(true);
-            const startIndex = (currentPage - 1) * itemsPerPage;
-            const endIndex = startIndex + itemsPerPage - 1;
-
-            const supabase = createClient();
-            let query = supabase
-                .from('studio')
-                .select('*', { count: 'exact' });
-
-            if (debouncedSearchQuery) {
-                query = query.ilike('name', `%${debouncedSearchQuery}%`);
-            }
-
-            query = query
-                .order("created_at", { ascending: false })
-                .range(startIndex, endIndex);
-
-            const { data: studioData, error: studioError, count } = await query;
-
-            if (studioError) {
-                console.error('Error fetching list studio', studioError);
-                toast.error("Failed to retrieve studio data");
-                setStudio([]);
-                setTotalCount(0);
-            } else {
-                setStudio(studioData || []);
-                setTotalCount(count ?? 0);
-            }
-            setIsLoading(false);
-        };
-
         fetchStudio();
-    }, [refreshKey, debouncedSearchQuery, currentPage, itemsPerPage]);
+    }, [fetchStudio]);
 
-    const totalPages = Math.ceil(totalCount / itemsPerPage);
-
-    const handlePageChange = (newPage: number) => {
-        if (newPage >= 1 && newPage <= totalPages) {
-            setCurrentPage(newPage);
-        }
-    };
+    const totalPages = getTotalPages(total); // Helper dari hook
 
     return (
         <div className="container mx-auto py-8 px-4 md:px-8">
@@ -112,10 +85,9 @@ export default function StudioList(){
                     <Input
                         type="search"
                         placeholder="Search studios..."
-                        value={searchQuery}
+                        value={search}
                         onChange={(e) => {
-                            setSearchQuery(e.target.value);
-                            setCurrentPage(1);
+                            setSearch(e.target.value);
                         }}
                         className="w-full bg-background border border-muted rounded-md h-10 pl-10 pr-4 placeholder-muted focus:ring-1 focus:ring-secondary focus:border-secondary"
                     />
@@ -126,7 +98,7 @@ export default function StudioList(){
                     </DialogTrigger>
                     <InsertStudioForm onSuccess={() => {
                         setCreateDialog(false);
-                        setRefreshKey(key => key + 1);
+                        fetchStudio();
                         // Optional: Reset search & page?
                         // setSearchQuery("");
                         // setCurrentPage(1);
@@ -149,7 +121,7 @@ export default function StudioList(){
                         
                         <TableBody>
                              {/* ... Isi TableBody sama seperti sebelumnya ... */}
-                             {isLoading ? (
+                             {loading ? (
                                 <TableRow>
                                     <TableCell colSpan={3} className="text-center text-muted-foreground py-10 h-[50vh]">
                                         Loading studios...
@@ -158,7 +130,7 @@ export default function StudioList(){
                             ) : studios.length === 0 ? (
                                 <TableRow>
                                     <TableCell colSpan={3} className="text-center text-muted-foreground py-10 h-[50vh]">
-                                        No studios found{debouncedSearchQuery ? ` matching "${debouncedSearchQuery}"` : ''}.
+                                        No studios found{debouncedSearch ? ` matching "${debouncedSearch}"` : ''}.
                                     </TableCell>
                                 </TableRow>
                             ) : (
@@ -204,12 +176,12 @@ export default function StudioList(){
                 </div>
                 
                 {/* Pagination */}
-                {!isLoading && totalPages > 1 && (
+                {!loading && totalPages > 1 && (
                     <div> {/* Tambahkan bg juga di sini */}
                         <PaginationControls
-                            currentPage={currentPage}
+                            currentPage={page}
                             totalPages={totalPages}
-                            onPageChange={handlePageChange}
+                            onPageChange={onPageChange}
                         />
                     </div>
                 )}
@@ -225,7 +197,7 @@ export default function StudioList(){
                             studio={selectedStudio.studio}
                             onSuccess={() => {
                                 setSelectedStudio(null);
-                                setRefreshKey(key => key + 1);
+                                fetchStudio();
                             }}
                         />
                     </Dialog>
@@ -234,7 +206,7 @@ export default function StudioList(){
                         open={selectedStudio.action === 'delete'}
                         onOpenChange={(open) => { if (!open) setSelectedStudio(null); }}
                         onSuccess={() => {
-                            setRefreshKey(key => key + 1);
+                            fetchStudio();
                             setSelectedStudio(null);
                         }}
                         studio={selectedStudio.studio}

@@ -46,7 +46,6 @@ const Navbar = async () => {
                 <NavbarClient isAdmin={isAdmin} />
 
                 <div className="flex items-center gap-3 shrink-0"> {/* Tambahkan shrink-0 agar tombol login/hamburger tidak tergencet */}
-                    <HamburgerMenu isAdmin={isAdmin} />
                     {!user ? (
                         <Link href="/login">
                             <div className="bg-secondary text-foreground text-sm px-4 py-2 rounded hover:bg-secondary-hover whitespace-nowrap">
@@ -56,6 +55,7 @@ const Navbar = async () => {
                     ) : (
                         <UserDropdown email={user?.email ?? ""} username={user?.user_metadata?.username} />
                     )}
+                    <HamburgerMenu isAdmin={isAdmin} />
                 </div>
             </div>
         </nav>

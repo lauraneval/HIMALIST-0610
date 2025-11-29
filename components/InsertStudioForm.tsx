@@ -5,12 +5,9 @@ import { Label } from "./ui/label";
 import { Input } from "./ui/input";
 import { Button } from "./ui/button";
 import { FormEvent, useState } from "react";
-import { handleAddStudio } from "@/actions/auth";
 import { toast } from "sonner";
-
-type InsertStudioFormProps = {
-    onSuccess: () => void;
-};
+import { handleAddStudio } from "@/actions/studio";
+import { InsertStudioFormProps } from "@/lib/types";
 
 export default function InsertStudioForm({ onSuccess }: InsertStudioFormProps){
     const [isSubmitting, setIsSubmitting] = useState(false);
@@ -18,18 +15,23 @@ export default function InsertStudioForm({ onSuccess }: InsertStudioFormProps){
     const handleSubmit = async (e: FormEvent<HTMLFormElement>) => {
         e.preventDefault();
         setIsSubmitting(true);
-        const formData = new FormData(e.currentTarget);
+        
+        try {
+            const formData = new FormData(e.currentTarget);
+            const result = await handleAddStudio(formData);
 
-        const result = await handleAddStudio(formData);
-
-        if (result.status === "error") {
-            toast.error(result.message);
-        } else {
-            toast.success(result.message);
-            onSuccess();
+            if (result.status === "error" || result.status === "warning") {
+                toast.error(result.message);
+            } else {
+                toast.success(result.message);
+                onSuccess();
+            }
+        } catch (error) {
+            toast.error("An unexpected error occurred");
+            console.error("Add studio error:", error);
+        } finally {
+            setIsSubmitting(false);
         }
-
-        setIsSubmitting(false);
     };
 
     return (

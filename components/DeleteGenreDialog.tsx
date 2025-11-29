@@ -4,31 +4,30 @@ import { Button } from "./ui/button";
 import { useState } from "react";
 import { toast } from "sonner";
 import { Dialog, DialogClose, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "./ui/dialog";
-import { Genre } from "@/lib/types";
-import { handleDeleteGenre } from "@/actions/auth";
-
-type DeleteGenreProps = {
-    genre: Genre;
-    open: boolean;
-    onOpenChange: (open: boolean) => void;
-    onSuccess: () => void;
-};
+import { DeleteGenreProps } from "@/lib/types";
+import { handleDeleteGenre } from "@/actions/genre";
 
 export default function DeleteGenreDialog({ genre, open, onOpenChange, onSuccess }: DeleteGenreProps){
     const [isDeleting, setIsDeleting] = useState(false);
 
     const onDelete = async () => {
         setIsDeleting(true);
-        const result = await handleDeleteGenre(genre.id);
+        try {
+            const result = await handleDeleteGenre(genre.id);
 
-        if (result.status === "error") {
-            toast.error(result.message);
-        } else {
-            toast.success(result.message);
-            onSuccess();
+            if (result.status === "error" || result.status === "warning") {
+                toast.error(result.message);
+            } else {
+                toast.success(result.message);
+                onSuccess();
+                onOpenChange(false);
+            }
+        } catch (error) {
+            toast.error("An unexpected error occurred");
+            console.error("Delete genre error:", error);
+        } finally {
+            setIsDeleting(false);
         }
-        setIsDeleting(false);
-        onOpenChange(false);
     }
 
     return (

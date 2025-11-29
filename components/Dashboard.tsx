@@ -7,8 +7,8 @@ import Image from "next/image";
 import { AnimeWithDetails, RecommendedAnime } from "@/lib/types";
 import { Button } from "./ui/button";
 import Link from "next/link";
-import { User } from "@supabase/supabase-js";
-import { getAnimeRecommendations } from "@/actions/auth";
+import { getAnimeRecommendations } from "@/actions/recommendation";
+import { useAuth } from "@/app/hooks/useAuth";
 
 const HeroSection = () => (
     <div className="relative w-full h-[60vh] md:h-[70vh] rounded-lg overflow-hidden mb-12 shadow-2xl">
@@ -85,41 +85,36 @@ const HeroSection = () => (
 );
 
 export default function Dashboard() {
-    const [user, setUser] = useState<User | null>(null);
+    const { user } = useAuth();
     const [recentAnimeList, setRecentAnimeList] = useState<AnimeWithDetails[]>([]);
-
     const [recommendedAnimeList, setRecommendedAnimeList] = useState<RecommendedAnime[]>([]);
     const [isLoadingRecent, setIsLoadingRecent] = useState(true);
-
     const [isLoadingRecs, setIsLoadingRecs] = useState(true);
     const [recMessage, setRecMessage] = useState("");
 
     useEffect(() => {
         setIsLoadingRecent(true);
         const fetchAnime = async () => {
-            const { data, error } = await createClient()
-                .from('anime')
-                .select('*, studio(*), genre(*)')
-                .order('created_at', { ascending: false })
-                .limit(12);
+            try {
+                const { data, error } = await createClient()
+                    .from('anime')
+                    .select('*, studio(*), genre(*)')
+                    .order('created_at', { ascending: false })
+                    .limit(12);
 
-            if (error) {
-                console.error('Error fetching anime:', error);
-            } else {
-                setRecentAnimeList(data || []);
+                if (error) {
+                    console.error('Error fetching anime:', error);
+                } else {
+                    setRecentAnimeList(data || []);
+                }
+            } catch (error) {
+                console.error('Unexpected error fetching anime:', error);
+            } finally {
+                setIsLoadingRecent(false);
             }
-            setIsLoadingRecent(false);
         };
 
         fetchAnime();
-        const { data: authListener } = createClient().auth.onAuthStateChange((_event, session) => {
-            setUser(session?.user ?? null);
-            if (!session?.user) {
-                setRecommendedAnimeList([]);
-                setIsLoadingRecs(false);
-            }
-        });
-        return () => { authListener?.subscription.unsubscribe(); };
     }, []);
 
     useEffect(() => {
@@ -128,19 +123,26 @@ export default function Dashboard() {
                 setIsLoadingRecs(true);
                 setRecMessage("");
 
-                const result = await getAnimeRecommendations(user.id, 12);
+                try {
+                    const result = await getAnimeRecommendations(user.id, 12);
 
-                if (result.status === "success" || result.status === "info") {
-                    setRecommendedAnimeList(result.recommendations as RecommendedAnime[]);
-                    if (result.recommendations.length === 0) {
-                        setRecMessage(result.message || "No recommendations yet. Watch more anime!");
+                    if (result.status === "success" || result.status === "warning") {
+                        setRecommendedAnimeList(result.recommendations as RecommendedAnime[]);
+                        if (result.recommendations.length === 0) {
+                            setRecMessage(result.message || "No recommendations yet. Watch more anime!");
+                        }
+                    } else {
+                        console.error("Recommendation fetch error:", result.message);
+                        setRecMessage("Could not load recommendations.");
+                        setRecommendedAnimeList([]);
                     }
-                } else {
-                    console.error("Recommendation fetch error:", result.message);
+                } catch (error) {
+                    console.error("Unexpected error fetching recommendations:", error);
                     setRecMessage("Could not load recommendations.");
                     setRecommendedAnimeList([]);
+                } finally {
+                    setIsLoadingRecs(false);
                 }
-                setIsLoadingRecs(false);
             } else {
                 setRecommendedAnimeList([]);
                 setIsLoadingRecs(false);

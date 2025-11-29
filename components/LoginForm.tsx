@@ -1,46 +1,56 @@
 "use client";
+
 import React, { useState } from "react";
-import AuthButton from "./AuthButton";
 import { useRouter } from "next/navigation";
 import { signIn } from "@/actions/auth";
+import AuthButton from "./AuthButton";
 
 const LoginForm = () => {
   const [error, setError] = useState<string | null>(null);
-  const router = useRouter();
   const [loading, setLoading] = useState<boolean>(false);
+  const router = useRouter();
+
   const handleSubmit = async (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     setLoading(true);
     setError(null);
 
-    const formData = new FormData(event.currentTarget);
-    const result = await signIn(formData)
+    try {
+      const formData = new FormData(event.currentTarget);
+      const result = await signIn(formData);
 
-        if (result.status === "success") {
-          router.push("/");
-        } else {
-          setError(result.status);
-        }
-
-    setLoading(false);
+      if (result.status === "success") {
+        router.push("/");
+      } else {
+        setError(result.message || "Failed to sign in");
+      }
+    } catch (err) {
+      setError("An unexpected error occurred");
+      console.error("Login error:", err);
+    } finally {
+      setLoading(false);
+    }
   };
+
   return (
     <div>
       <form onSubmit={handleSubmit} className="w-full flex flex-col gap-4">
         <div>
-          <label className="block text-sm font-medium text-gray-200">
+          <label htmlFor="email" className="block text-sm font-medium text-gray-200">
             Email
           </label>
           <input
             type="email"
             placeholder="Email"
-            id="Email"
+            id="email"
             name="email"
-            className="mt-1 w-full px-4 p-2  h-10 rounded-md border border-gray-200 bg-white text-sm text-gray-700"
+            required
+            autoComplete="email"
+            className="mt-1 w-full px-4 p-2 h-10 rounded-md border border-gray-200 bg-white text-sm text-gray-700"
           />
         </div>
         <div>
-          <label className="block text-sm font-medium text-gray-200">
+          <label htmlFor="password" className="block text-sm font-medium text-gray-200">
             Password
           </label>
           <input
@@ -48,13 +58,15 @@ const LoginForm = () => {
             placeholder="Password"
             name="password"
             id="password"
-            className="mt-1 w-full px-4 p-2  h-10 rounded-md border border-gray-200 bg-white text-sm text-gray-700"
+            required
+            autoComplete="current-password"
+            className="mt-1 w-full px-4 p-2 h-10 rounded-md border border-gray-200 bg-white text-sm text-gray-700"
           />
         </div>
         <div className="mt-4">
           <AuthButton type="Login" loading={loading} />
         </div>
-        {error && <p className="text-red-500">{error}</p>}
+        {error && <p className="text-red-500 text-sm">{error}</p>}
       </form>
     </div>
   );

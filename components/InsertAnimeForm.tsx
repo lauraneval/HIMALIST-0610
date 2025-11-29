@@ -1,6 +1,6 @@
 "use client";
 
-import { Studio, Genre } from "@/lib/types";
+import { InsertAnimeFormProps } from "@/lib/types";
 import { DialogClose, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "./ui/dialog";
 import { Label } from "./ui/label";
 import { Input } from "./ui/input";
@@ -13,13 +13,7 @@ import { Check, ChevronsUpDown } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from "@/components/ui/command";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
-import { handleAddAnime } from "@/actions/auth";
-
-type InsertAnimeFormProps = {
-    studios: Studio[];
-    genres: Genre[];
-    onSuccess: () => void;
-};
+import { handleAddAnime } from "@/actions/anime";
 
 export default function InsertAnimeForm({ studios, genres, onSuccess }: InsertAnimeFormProps){
     const [isSubmitting, setIsSubmitting] = useState(false);
@@ -29,17 +23,23 @@ export default function InsertAnimeForm({ studios, genres, onSuccess }: InsertAn
     const handleSubmit = async (e: FormEvent<HTMLFormElement>) => {
         e.preventDefault();
         setIsSubmitting(true);
-        const formData = new FormData(e.currentTarget);
+        
+        try {
+            const formData = new FormData(e.currentTarget);
+            const result = await handleAddAnime(formData);
 
-        const result = await handleAddAnime(formData);
-
-        if (result.status === "error" || result.status === "warning") {
-            toast.error(result.message);
-        } else {
-            toast.success(result.message);
-            onSuccess();
+            if (result.status === "error" || result.status === "warning") {
+                toast.error(result.message);
+            } else {
+                toast.success(result.message);
+                onSuccess();
+            }
+        } catch (error) {
+            toast.error("An unexpected error occurred");
+            console.error("Add anime error:", error);
+        } finally {
+            setIsSubmitting(false);
         }
-        setIsSubmitting(false);
     };
 
     return (

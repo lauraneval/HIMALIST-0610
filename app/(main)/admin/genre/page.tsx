@@ -1,110 +1,82 @@
 "use client";
 
+import { usePagination } from "@/app/hooks/usePagination";
 import DeleteGenreDialog from "@/components/DeleteGenreDialog";
 import InsertGenreForm from "@/components/InsertGenreForm";
+import { PaginationControls } from "@/components/PaginationControls";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogTrigger } from "@/components/ui/dialog";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuTrigger, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuGroup, DropdownMenuItem } from "@/components/ui/dropdown-menu";
 import { Input } from "@/components/ui/input";
-// Gunakan komponen Table dari shadcn atau tag html biasa, di sini saya gunakan tag html
-// untuk konsistensi scroll container seperti halaman Anime/Studio
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import UpdateGenreForm from "@/components/UpdateGenreForm";
 import { Genre } from "@/lib/types";
 import { createClient } from "@/utils/supabase/client";
 import { useDebounce } from "@uidotdev/usehooks";
 import { Ellipsis, Search, Loader2 } from "lucide-react"; // Tambah Loader2
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { toast, Toaster } from "sonner";
-
-const PaginationControls = ({ currentPage, totalPages, onPageChange }: { currentPage: number, totalPages: number, onPageChange: (page: number) => void }) => {
-    return (
-        <div className="flex justify-center items-center gap-4 p-4 border-t border-border bg-background"> {/* Tambah styling */}
-            <Button
-                variant="outline"
-                size="sm"
-                onClick={() => onPageChange(currentPage - 1)}
-                disabled={currentPage <= 1}
-                className="border-muted hover:bg-muted"
-            >
-                Prev
-            </Button>
-            <span className="text-sm text-muted-foreground">
-                Page <span className="text-foreground font-bold">{currentPage}</span> of {totalPages}
-            </span>
-            <Button
-                variant="outline"
-                size="sm"
-                onClick={() => onPageChange(currentPage + 1)}
-                disabled={currentPage >= totalPages}
-                className="border-muted hover:bg-muted"
-            >
-                Next
-            </Button>
-        </div>
-    );
-}
 
 export default function GenreList() {
     // ... (State sama)
     const [genres, setGenre] = useState<Genre[]>([]);
     const [createDialog, setCreateDialog] = useState(false);
-    const [refreshKey, setRefreshKey] = useState(0);
     const [selectedGenre, setSelectedGenre] = useState<{
         genre: Genre;
         action: 'edit' | 'delete';
     } | null>(null);
-    const [searchQuery, setSearchQuery] = useState("");
-    const debouncedSearchQuery = useDebounce(searchQuery, 300);
-    const [currentPage, setCurrentPage] = useState(1);
-    const [itemsPerPage] = useState(12);
-    const [totalCount, setTotalCount] = useState(0);
-    const [isLoading, setIsLoading] = useState(true);
+    const [loading, setLoading] = useState(false);
+    const [total, setTotal] = useState(0);
+
+        // --- CUSTOM HOOKS INTEGRATION ---
+        const [search, setSearch] = useState("");
+        const debouncedSearch = useDebounce(search, 500); // Hook Debounce
+    
+        // Hook Pagination (default 20 item per halaman)
+        const { page, limit, onPageChange, resetPage, getTotalPages } = usePagination(20);
+    
+        const supabase = createClient();
+    
+        // Reset halaman ke 1 jika pencarian berubah
+        useEffect(() => {
+            resetPage();
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+        }, [debouncedSearch]);
 
     // ... (useEffect fetchGenre sama)
-    useEffect(() => {
-        const fetchGenre = async () => {
-            setIsLoading(true);
-            const startIndex = (currentPage - 1) * itemsPerPage;
-            const endIndex = startIndex + itemsPerPage - 1;
 
-            const supabase = createClient();
-            let query = supabase
-                .from('genre')
-                .select('*', { count: 'exact' });
-
-            if (debouncedSearchQuery) {
-                query = query.ilike('name', `%${debouncedSearchQuery}%`);
-            }
-
-            query = query
-                .order("created_at", { ascending: false })
-                .range(startIndex, endIndex);
-
-            const { data: genreData, error: genreError, count } = await query;
-
-            if (genreError) {
-                console.error('Error fetching list genre', genreError);
+    const fetchGenre = useCallback(async () => {
+            try {
+                setLoading(true);
+                let query = supabase
+                    .from("genre")
+                    .select('*', { count: "exact" })
+                    .order("created_at", { ascending: false })
+                    .range((page - 1) * limit, page * limit - 1); // Gunakan page & limit dari hook
+    
+                if (debouncedSearch.trim() !== "") {
+                    query = query.ilike("name", `%${debouncedSearch}%`); // Gunakan debouncedSearch
+                }
+    
+                const { data, error, count } = await query;
+                if (error) throw error;
+    
+                setGenre(data || []);
+                setTotal(count || 0);
+            } catch (err: unknown) {
+                if (err instanceof Error) console.error("Error fetching genre:", err.message);
+                else console.error("Unknown error:", err);
                 toast.error("Failed to retrieve genre data");
-                setGenre([]);
-                setTotalCount(0);
-            } else {
-                setGenre(genreData || []);
-                setTotalCount(count ?? 0);
+            } finally {
+                setLoading(false);
             }
-            setIsLoading(false);
-        };
+    }, [page, debouncedSearch, limit, supabase]); // Dependency list bersih
 
+    useEffect(() => {
         fetchGenre();
-    }, [refreshKey, debouncedSearchQuery, currentPage, itemsPerPage]);
+    }, [fetchGenre]);
 
-    const totalPages = Math.ceil(totalCount / itemsPerPage);
-
-    const handlePageChange = (newPage: number) => {
-        if (newPage >= 1 && newPage <= totalPages) {
-            setCurrentPage(newPage);
-        }
-    };
+    const totalPages = getTotalPages(total); // Helper dari hook
 
     return (
         <div className="container mx-auto py-8 px-4 md:px-8"> {/* Tambah padding x */}
@@ -118,10 +90,9 @@ export default function GenreList() {
                         <Input
                             type="search"
                             placeholder="Search genres..."
-                            value={searchQuery}
+                            value={search}
                             onChange={(e) => {
-                                setSearchQuery(e.target.value);
-                                setCurrentPage(1);
+                                setSearch(e.target.value);
                             }}
                             className="w-full bg-background border border-muted rounded-md h-10 pl-10 pr-4 placeholder-muted focus:ring-1 focus:ring-secondary focus:border-secondary"
                         />
@@ -133,7 +104,7 @@ export default function GenreList() {
                         </DialogTrigger>
                         <InsertGenreForm onSuccess={() => {
                             setCreateDialog(false);
-                            setRefreshKey(key => key + 1);
+                            fetchGenre();
                         }} />
                     </Dialog>
                 </div>
@@ -153,7 +124,7 @@ export default function GenreList() {
                         </TableHeader>
 
                         <TableBody>
-                            {isLoading ? (
+                            {loading ? (
                                 <TableRow>
                                     <TableCell colSpan={3} className="text-center text-muted-foreground py-10 h-[50vh]">
                                         <Loader2 className="animate-spin inline-block mr-2" /> Loading genres...
@@ -162,7 +133,7 @@ export default function GenreList() {
                             ) : genres.length === 0 ? (
                                 <TableRow>
                                     <TableCell colSpan={3} className="text-center text-muted-foreground py-10 h-[50vh]">
-                                        No genres found{debouncedSearchQuery ? ` matching "${debouncedSearchQuery}"` : ''}.
+                                        No genres found{debouncedSearch ? ` matching "${debouncedSearch}"` : ''}.
                                     </TableCell>
                                 </TableRow>
                             ) : (
@@ -207,11 +178,11 @@ export default function GenreList() {
                 </div>
 
                 {/* Pagination di bawah tabel, di dalam border */}
-                {!isLoading && totalPages > 1 && (
+                {!loading && totalPages > 1 && (
                     <PaginationControls
-                        currentPage={currentPage}
+                        currentPage={page}
                         totalPages={totalPages}
-                        onPageChange={handlePageChange}
+                        onPageChange={onPageChange}
                     />
                 )}
             </div>
@@ -227,7 +198,7 @@ export default function GenreList() {
                             genre={selectedGenre.genre}
                             onSuccess={() => {
                                 setSelectedGenre(null);
-                                setRefreshKey(key => key + 1);
+                                fetchGenre();
                             }}
                         />
                     </Dialog>
@@ -236,7 +207,7 @@ export default function GenreList() {
                         open={selectedGenre.action === 'delete'}
                         onOpenChange={(open) => { if (!open) setSelectedGenre(null); }}
                         onSuccess={() => {
-                            setRefreshKey(key => key + 1);
+                            fetchGenre();
                             setSelectedGenre(null);
                         }}
                         genre={selectedGenre.genre}

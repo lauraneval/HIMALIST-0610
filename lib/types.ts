@@ -32,3 +32,81 @@ export type RecommendedAnime = Pick<Anime, 'id' | 'name' | 'slug' | 'image'> & {
 export type FetchedAnimeDetails = Pick<Anime, 'id' | 'name' | 'slug' | 'image'> & {
     studio: Pick<Studio, 'id' | 'name'> | null;
 };
+
+export type AnimeScore = {
+    anime_id: number;
+    score: number;
+};
+
+export type UpdateAnimeFormProps = {
+    anime: AnimeWithDetails;
+    studios: Studio[];
+    genres: Genre[];
+    onSuccess: () => void;
+};
+
+export type DeleteAnimeProps = {
+    anime: AnimeWithDetails;
+    open: boolean;
+    onOpenChange: (open: boolean) => void;
+    onSuccess: () => void;
+};
+
+export type InsertAnimeFormProps = {
+    studios: Studio[];
+    genres: Genre[];
+    onSuccess: () => void;
+};
+
+export type PaginationControlsProps = {
+    currentPage: number;
+    totalPages: number;
+    onPageChange: (page: number, total: number) => void;
+}
+
+export type InsertGenreFormProps = {
+    onSuccess: () => void;
+};
+
+export type UpdateGenreFormProps = {
+    genre: Genre;
+    onSuccess: () => void;
+};
+
+export type DeleteGenreProps = {
+    genre: Genre;
+    open: boolean;
+    onOpenChange: (open: boolean) => void;
+    onSuccess: () => void;
+};
+
+export type InsertStudioFormProps = {
+    onSuccess: () => void;
+};
+
+export type UpdateStudioFormProps = {
+    studio: Studio;
+    onSuccess: () => void;
+};
+
+export type DeleteStudioProps = {
+    studio: Studio;
+    open: boolean;
+    onOpenChange: (open: boolean) => void;
+    onSuccess: () => void;
+};
+
+export type SearchPageProps = {
+    searchParams: { [key: string]: string | string[] | undefined };
+};
+
+// Server Action Response Types
+export type ActionResponse<T = null> = 
+    | { status: "success"; message: string; data?: T }
+    | { status: "error"; message: string }
+    | { status: "warning"; message: string };
+
+// Auth Response dengan user property langsung untuk kompatibilitas
+export type AuthResponse = 
+    | { status: "success"; message?: string; user: { id: string; email?: string } | null }
+    | { status: "error"; message: string; user: null };

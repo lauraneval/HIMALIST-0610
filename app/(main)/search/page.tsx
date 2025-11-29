@@ -1,11 +1,7 @@
 import { createClient } from '@/utils/supabase/server';
 import Link from 'next/link';
 import Image from 'next/image';
-import { AnimeWithDetails } from '@/lib/types';
-
-type SearchPageProps = {
-    searchParams: { [key: string]: string | string[] | undefined };
-};
+import { AnimeWithDetails, SearchPageProps } from '@/lib/types';
 
 export default async function SearchPage({ searchParams }: SearchPageProps) {
     const query = typeof searchParams.q === 'string' ? searchParams.q.trim() : '';
@@ -14,7 +10,7 @@ export default async function SearchPage({ searchParams }: SearchPageProps) {
     let fetchError: string | null = null;
 
     if (query) {
-        const supabase =  await createClient();
+        const supabase = await createClient();
         const { data, error } = await supabase
             .from('anime')
             .select(`
@@ -30,48 +26,80 @@ export default async function SearchPage({ searchParams }: SearchPageProps) {
             console.error("Search fetch error:", error);
             fetchError = "Sorry, couldn't fetch search results.";
         } else {
-            searchResults = data || [];
+            // Type assertion untuk mengatasi isu type inference Supabase
+            searchResults = (data as unknown as AnimeWithDetails[]) || [];
         }
     }
 
     return (
-        <div className="container mx-auto py-8 text-foreground">
-            <h1 className="text-3xl font-bold mb-6">
+        // Container Responsif: Padding px-4 di mobile, md:px-8 di desktop
+        <div className="w-full max-w-[1400px] mx-auto py-8 px-4 md:px-8 text-foreground">
+            
+            <h1 className="text-2xl md:text-3xl font-bold mb-6 text-center md:text-left">
                 Search Results {query ? `for "${query}"` : ''}
             </h1>
 
             {!query && (
-                <p className="text-muted">Please enter a search term in the navigation bar.</p>
+                <p className="text-muted-foreground text-center py-10">Please enter a search term in the navigation bar.</p>
             )}
 
             {fetchError && (
-                <p className="text-destructive">{fetchError}</p>
+                <p className="text-destructive text-center py-10">{fetchError}</p>
             )}
 
             {query && !fetchError && (
                 <>
                     {searchResults.length === 0 ? (
-                        <p className="text-muted-foreground">No anime found matching your search.</p>
+                        <p className="text-muted-foreground text-center py-10">No anime found matching your search.</p>
                     ) : (
-                        <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-6">
+                        // GRID RESPONSIF:
+                        // grid-cols-2: Default (Mobile) - 2 kolom agar lebih banyak konten terlihat
+                        // sm:grid-cols-3: Tablet Kecil
+                        // md:grid-cols-4: Tablet/Laptop
+                        // lg:grid-cols-5: Desktop Besar
+                        <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-4">
                             {searchResults.map((anime) => (
-                                <Link key={anime.id} href={`/anime/${anime.slug}`} className="group bg-[#2a2a2a] border border-neutral-700 rounded-lg overflow-hidden hover:border-secondary-hover transition-all duration-200 block">
-                                    <div className="relative aspect-[2/3] w-full">
+                                <Link 
+                                    key={anime.id} 
+                                    href={`/anime/${anime.slug || anime.id}`} 
+                                    className="group flex flex-col bg-[#2a2a2a] border border-neutral-700 rounded-lg overflow-hidden hover:border-secondary transition-all duration-200 shadow-md"
+                                >
+                                    {/* Wrapper Gambar */}
+                                    <div className="relative aspect-[2/3] w-full overflow-hidden">
                                         <Image
                                             src={anime.image || '/placeholder.png'}
                                             alt={anime.name}
                                             fill
-                                            sizes="(max-width: 640px) 100vw, (max-width: 768px) 50vw, (max-width: 1024px) 33vw, 25vw"
+                                            sizes="(max-width: 640px) 50vw, (max-width: 768px) 33vw, (max-width: 1024px) 25vw, 20vw"
                                             className="object-cover transition-transform duration-300 group-hover:scale-105"
                                         />
+                                        {/* Overlay saat hover */}
+                                        <div className="absolute inset-0 bg-black/20 opacity-0 group-hover:opacity-100 transition-opacity duration-300" />
                                     </div>
-                                    <div className="p-4">
-                                        <h3 className="font-semibold text-lg truncate group-hover:text-secondary">{anime.name}</h3>
-                                        <p className="text-sm text-muted-foreground truncate">{anime.studio?.name || 'Unknown Studio'}</p>
-                                        <div className="flex flex-wrap gap-1 mt-2">
+                                    
+                                    {/* Konten Card */}
+                                    <div className="p-3 flex flex-col flex-grow">
+                                        <h3 className="font-semibold text-sm md:text-base line-clamp-2 mb-1 group-hover:text-secondary leading-tight">
+                                            {anime.name}
+                                        </h3>
+                                        
+                                        <p className="text-xs text-muted-foreground truncate mb-2">
+                                            {anime.studio?.name || 'Unknown Studio'}
+                                        </p>
+                                        
+                                        {/* Genre Chips (Tampil rapi di bawah) */}
+                                        <div className="flex flex-wrap gap-1 mt-auto">
                                             {anime.genre.slice(0, 2).map(g => (
-                                                <span key={g.id} className="text-xs bg-neutral-700 text-muted-foreground px-2 py-0.5 rounded-full">{g.name}</span>
+                                                <span 
+                                                    key={g.id} 
+                                                    className="text-[10px] bg-neutral-700 text-neutral-300 px-1.5 py-0.5 rounded-sm border border-neutral-600"
+                                                >
+                                                    {g.name}
+                                                </span>
                                             ))}
+                                            {anime.genre.length > 2 && (
+                                                <span className="text-[10px] text-muted-foreground">+{anime.genre.length - 2}</span>
+                                            )}
                                         </div>
                                     </div>
                                 </Link>

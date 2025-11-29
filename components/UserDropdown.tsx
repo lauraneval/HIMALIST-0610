@@ -22,7 +22,7 @@ export default function UserDropdown({ email, username }: UserDropdownProps) {
                 <span className="text-sm font-medium text-foreground">
                     {username}
                 </span>
-                <UserCircle className="h-10 w-10 text-muted-foreground hover:text-foreground transition-colors" />
+                <UserCircle className="h-10 w-10 text-muted-foreground hover:text-foreground transition-colors hidden md:block" />
             </Button>
         </DropdownMenuTrigger>
 

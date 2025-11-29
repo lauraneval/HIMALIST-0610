@@ -4,31 +4,30 @@ import { Button } from "./ui/button";
 import { useState } from "react";
 import { toast } from "sonner";
 import { Dialog, DialogClose, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "./ui/dialog";
-import { AnimeWithDetails } from "@/lib/types";
-import { handleDeleteAnime } from "@/actions/auth";
-
-type DeleteAnimeProps = {
-    anime: AnimeWithDetails;
-    open: boolean;
-    onOpenChange: (open: boolean) => void;
-    onSuccess: () => void;
-};
+import { DeleteAnimeProps } from "@/lib/types";
+import { handleDeleteAnime } from "@/actions/anime";
 
 export default function DeleteAnimeDialog({ anime, open, onOpenChange, onSuccess }: DeleteAnimeProps){
     const [isDeleting, setIsDeleting] = useState(false);
 
     const onDelete = async () => {
         setIsDeleting(true);
-        const result = await handleDeleteAnime(anime.id);
+        try {
+            const result = await handleDeleteAnime(anime.id);
 
-        if (result.status === "error" || result.status === "warning") {
-            toast.error(result.message);
-        } else {
-            toast.success(result.message);
-            onSuccess();
+            if (result.status === "error" || result.status === "warning") {
+                toast.error(result.message);
+            } else {
+                toast.success(result.message);
+                onSuccess();
+                onOpenChange(false);
+            }
+        } catch (error) {
+            toast.error("An unexpected error occurred");
+            console.error("Delete anime error:", error);
+        } finally {
+            setIsDeleting(false);
         }
-        setIsDeleting(false);
-        onOpenChange(false);
     }
 
     return (
