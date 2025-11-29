@@ -1,6 +1,6 @@
 "use server";
 
-import { genreCrud } from "@/lib/crud";
+import { genreCrud } from "@/lib/crud/genre";
 
 export async function handleAddGenre(formData: FormData) {
     return genreCrud.create(formData);

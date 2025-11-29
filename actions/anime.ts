@@ -1,6 +1,6 @@
 "use server";
 
-import { animeCrud } from "@/lib/crud";
+import { animeCrud } from "@/lib/crud/anime";
 
 export async function handleAddAnime(formData: FormData) {
     return animeCrud.create(formData);

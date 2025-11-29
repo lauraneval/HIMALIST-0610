@@ -1,6 +1,6 @@
 "use server";
 
-import { studioCrud } from "@/lib/crud";
+import { studioCrud } from "@/lib/crud/studio";
 
 export async function handleAddStudio(formData: FormData) {
     return studioCrud.create(formData);
