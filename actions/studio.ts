@@ -1,120 +1,127 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { requireAdmin, createAdminClient } from "@/utils/auth";
+import { createAdminClient } from "@/utils/auth";
 import type { ActionResponse } from "@/lib/types";
-import { 
-    validateId, 
-    validateIdFromString, 
-    validateName, 
+import {
+    validateId,
+    validateIdFromString,
+    validateName,
     getErrorMessage,
     handleDuplicateError,
     handleDuplicateErrorForUpdate,
-    checkAuthResult
+    withAdminAuth,
 } from "@/lib/helpers";
 
+// ==========================
+// ADD STUDIO
+// ==========================
 export async function handleAddStudio(formData: FormData): Promise<ActionResponse> {
-    const authResult = await requireAdmin();
-    const authCheck = checkAuthResult(authResult);
-    if (authCheck) return authCheck;
+    return withAdminAuth(async () => {
+        const supabase = await createAdminClient();
+        const name = formData.get("name") as string;
 
-    const supabaseAdmin = await createAdminClient();
-    const name = formData.get('name') as string;
-
-    const nameValidation = validateName(name, "studio");
-    if (!nameValidation.valid) {
-        return { status: "error", message: nameValidation.error! };
-    }
-
-    try {
-        const { error: insertError } = await supabaseAdmin
-            .from("studio")
-            .insert({ name: name.trim() });
-
-        if (insertError) {
-            const duplicateError = handleDuplicateError(insertError, "studio");
-            if (duplicateError) return duplicateError;
-            
-            console.error("Supabase insert error:", insertError.message);
-            return { status: "error", message: "Failed to add studio to database" };
+        const nameValidation = validateName(name, "studio");
+        if (!nameValidation.valid) {
+            return { status: "error", message: nameValidation.error! };
         }
 
-        revalidatePath("/admin/studio");
-        return { status: "success", message: "Studio added successfully" };
-    } catch (error) {
-        console.error("Unexpected error in handleAddStudio:", error);
-        return { status: "error", message: getErrorMessage(error) };
-    }
+        try {
+            const { error } = await supabase
+                .from("studio")
+                .insert({ name: name.trim() });
+
+            if (error) {
+                const duplicate = handleDuplicateError(error, "studio");
+                if (duplicate) return duplicate;
+
+                return {
+                    status: "error",
+                    message: "Failed to add studio to database",
+                };
+            }
+
+            revalidatePath("/admin/studio");
+            return { status: "success", message: "Studio added successfully" };
+        } catch (error) {
+            return { status: "error", message: getErrorMessage(error) };
+        }
+    });
 }
 
+// ==========================
+// DELETE STUDIO
+// ==========================
 export async function handleDeleteStudio(studioId: number): Promise<ActionResponse> {
-    const authResult = await requireAdmin();
-    const authCheck = checkAuthResult(authResult);
-    if (authCheck) return authCheck;
-
-    const idValidation = validateId(studioId, "studio");
-    if (!idValidation.valid) {
-        return { status: "error", message: idValidation.error! };
-    }
-
-    const supabaseAdmin = await createAdminClient();
-
-    try {
-        const { error: deleteError } = await supabaseAdmin
-            .from('studio')
-            .delete()
-            .eq('id', studioId);
-
-        if (deleteError) {
-            console.error("Supabase delete error:", deleteError.message);
-            return { status: "error", message: "Failed to delete studio" };
+    return withAdminAuth(async () => {
+        const idValidation = validateId(studioId, "studio");
+        if (!idValidation.valid) {
+            return { status: "error", message: idValidation.error! };
         }
 
-        revalidatePath("/admin/studio");
-        return { status: "success", message: "Studio deleted successfully" };
-    } catch (error) {
-        console.error("Unexpected error in handleDeleteStudio:", error);
-        return { status: "error", message: getErrorMessage(error) };
-    }
+        const supabase = await createAdminClient();
+
+        try {
+            const { error } = await supabase
+                .from("studio")
+                .delete()
+                .eq("id", studioId);
+
+            if (error) {
+                return {
+                    status: "error",
+                    message: "Failed to delete studio",
+                };
+            }
+
+            revalidatePath("/admin/studio");
+            return { status: "success", message: "Studio deleted successfully" };
+        } catch (error) {
+            return { status: "error", message: getErrorMessage(error) };
+        }
+    });
 }
 
+// ==========================
+// UPDATE STUDIO
+// ==========================
 export async function handleUpdateStudio(formData: FormData): Promise<ActionResponse> {
-    const authResult = await requireAdmin();
-    const authCheck = checkAuthResult(authResult);
-    if (authCheck) return authCheck;
+    return withAdminAuth(async () => {
+        const supabase = await createAdminClient();
 
-    const supabaseAdmin = await createAdminClient();
-    const id = formData.get('id') as string;
-    const name = formData.get('name') as string;
+        const id = formData.get("id") as string;
+        const name = formData.get("name") as string;
 
-    const idValidation = validateIdFromString(id, "studio");
-    if (!idValidation.valid) {
-        return { status: "error", message: idValidation.error! };
-    }
-
-    const nameValidation = validateName(name, "studio");
-    if (!nameValidation.valid) {
-        return { status: "error", message: nameValidation.error! };
-    }
-
-    try {
-        const { error: updateError } = await supabaseAdmin
-            .from("studio")
-            .update({ name: name.trim() })
-            .eq('id', idValidation.id!);
-
-        if (updateError) {
-            const duplicateError = handleDuplicateErrorForUpdate(updateError, "studio");
-            if (duplicateError) return duplicateError;
-            
-            console.error("Supabase update error:", updateError.message);
-            return { status: "error", message: "Failed to update studio in database" };
+        const idValidation = validateIdFromString(id, "studio");
+        if (!idValidation.valid) {
+            return { status: "error", message: idValidation.error! };
         }
 
-        revalidatePath("/admin/studio");
-        return { status: "success", message: "Studio updated successfully" };
-    } catch (error) {
-        console.error("Unexpected error in handleUpdateStudio:", error);
-        return { status: "error", message: getErrorMessage(error) };
-    }
+        const nameValidation = validateName(name, "studio");
+        if (!nameValidation.valid) {
+            return { status: "error", message: nameValidation.error! };
+        }
+
+        try {
+            const { error } = await supabase
+                .from("studio")
+                .update({ name: name.trim() })
+                .eq("id", idValidation.id!);
+
+            if (error) {
+                const duplicate = handleDuplicateErrorForUpdate(error, "studio");
+                if (duplicate) return duplicate;
+
+                return {
+                    status: "error",
+                    message: "Failed to update studio in database",
+                };
+            }
+
+            revalidatePath("/admin/studio");
+            return { status: "success", message: "Studio updated successfully" };
+        } catch (error) {
+            return { status: "error", message: getErrorMessage(error) };
+        }
+    });
 }

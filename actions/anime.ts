@@ -1,14 +1,14 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { requireAdmin, createAdminClient } from "@/utils/auth";
+import { createAdminClient } from "@/utils/auth";
 import { createSlug } from "@/lib/utils";
 import type { ActionResponse } from "@/lib/types";
+import { catchActionError, handleDuplicateError, withAdminAuth } from "@/lib/helpers";
 
-// Type untuk Supabase Admin Client
+// Type helper
 type SupabaseAdminClient = Awaited<ReturnType<typeof createAdminClient>>;
 
-// Helper Types
 type AnimeFormData = {
     name: string;
     studioId: number;
@@ -17,55 +17,53 @@ type AnimeFormData = {
     genreIds: number[];
 };
 
-// Helper Functions
-function validateAnimeId(id: string | null): { valid: boolean; id?: number; error?: string } {
-    if (!id) {
-        return { valid: false, error: "Invalid anime id" };
-    }
+// ------------------------
+// VALIDATION HELPERS
+// ------------------------
+
+function validateAnimeId(id: string | null) {
+    if (!id) return { valid: false, error: "Invalid anime id" };
+
     const animeId = Number(id);
-    if (Number.isNaN(animeId) || animeId <= 0) {
+    if (Number.isNaN(animeId) || animeId <= 0)
         return { valid: false, error: "Invalid anime id" };
-    }
+
     return { valid: true, id: animeId };
 }
 
-function validateAnimeIdNumber(animeId: number): { valid: boolean; error?: string } {
-    if (!animeId || Number.isNaN(animeId) || animeId <= 0) {
+function validateAnimeIdNumber(animeId: number) {
+    if (!animeId || Number.isNaN(animeId) || animeId <= 0)
         return { valid: false, error: "Invalid anime id" };
-    }
+
     return { valid: true };
 }
 
-function validateStudioId(studioIdStr: string | null): { valid: boolean; id?: number; error?: string } {
-    if (!studioIdStr) {
-        return { valid: false, error: "Invalid studio selected" };
-    }
+function validateStudioId(studioIdStr: string | null) {
+    if (!studioIdStr) return { valid: false, error: "Invalid studio selected" };
+
     const studioId = Number(studioIdStr);
-    if (Number.isNaN(studioId) || studioId <= 0) {
+    if (Number.isNaN(studioId) || studioId <= 0)
         return { valid: false, error: "Invalid studio selected" };
-    }
+
     return { valid: true, id: studioId };
 }
 
-function parseAnimeFormData(formData: FormData): { valid: boolean; data?: AnimeFormData; error?: string } {
-    const name = formData.get('name') as string;
-    const studioIdStr = formData.get('studio_id') as string;
-    const description = formData.get('description') as string;
-    const image = formData.get('image') as string;
-    const genreIds = formData.getAll('genre_ids') as string[];
+function parseAnimeFormData(formData: FormData) {
+    const name = formData.get("name") as string;
+    const studioIdStr = formData.get("studio_id") as string;
+    const description = formData.get("description") as string;
+    const image = formData.get("image") as string;
+    const genreIds = formData.getAll("genre_ids") as string[];
 
-    if (!name?.trim() || !studioIdStr || !description?.trim()) {
-        return { valid: false, error: "The name, studio, and description cannot be empty" };
-    }
+    if (!name?.trim() || !studioIdStr || !description?.trim())
+        return {
+            valid: false,
+            error: "The name, studio, and description cannot be empty",
+        };
 
     const studioValidation = validateStudioId(studioIdStr);
-    if (!studioValidation.valid) {
+    if (!studioValidation.valid)
         return { valid: false, error: studioValidation.error };
-    }
-
-    const validGenreIds = genreIds
-        .map((genreId) => Number(genreId))
-        .filter((id) => !Number.isNaN(id) && id > 0);
 
     return {
         valid: true,
@@ -74,8 +72,10 @@ function parseAnimeFormData(formData: FormData): { valid: boolean; data?: AnimeF
             studioId: studioValidation.id!,
             description: description.trim(),
             image: image?.trim() || null,
-            genreIds: validGenreIds
-        }
+            genreIds: genreIds
+                .map(Number)
+                .filter((id) => !Number.isNaN(id) && id > 0),
+        },
     };
 }
 
@@ -85,31 +85,33 @@ function createAnimeData(formData: AnimeFormData) {
         slug: createSlug(formData.name),
         description: formData.description,
         image: formData.image,
-        studio_id: formData.studioId
+        studio_id: formData.studioId,
     };
 }
+
+// ------------------------
+// GENRE RELATIONS HELPERS
+// ------------------------
 
 async function insertAnimeGenres(
     supabaseAdmin: SupabaseAdminClient,
     animeId: number,
     genreIds: number[]
-): Promise<{ success: boolean; error?: string }> {
-    if (genreIds.length === 0) {
-        return { success: true };
-    }
+) {
+    if (genreIds.length === 0) return { success: true };
 
     const genresToInsert = genreIds.map((genreId) => ({
         anime_id: animeId,
-        genre_id: genreId
+        genre_id: genreId,
     }));
 
-    const { error: insertGenreError } = await supabaseAdmin
-        .from('anime_genres')
+    const { error } = await supabaseAdmin
+        .from("anime_genres")
         .insert(genresToInsert);
 
-    if (insertGenreError) {
-        console.error('Supabase insert genre relation error:', insertGenreError);
-        return { success: false, error: insertGenreError.message };
+    if (error) {
+        console.error("Insert genre relation error:", error);
+        return { success: false, error: error.message };
     }
 
     return { success: true };
@@ -119,149 +121,160 @@ async function updateAnimeGenres(
     supabaseAdmin: SupabaseAdminClient,
     animeId: number,
     genreIds: number[]
-): Promise<{ success: boolean; error?: string }> {
-    // Delete existing genres first
-    const { error: deleteGenreError } = await supabaseAdmin
-        .from('anime_genres')
+) {
+    const { error: deleteError } = await supabaseAdmin
+        .from("anime_genres")
         .delete()
-        .eq('anime_id', animeId);
+        .eq("anime_id", animeId);
 
-    if (deleteGenreError) {
-        console.error('Supabase delete genre relation error:', deleteGenreError);
-        return { success: false, error: deleteGenreError.message };
+    if (deleteError) {
+        console.error("Delete genre relations error:", deleteError);
+        return { success: false, error: deleteError.message };
     }
 
-    // Insert new genres
-    return await insertAnimeGenres(supabaseAdmin, animeId, genreIds);
+    return insertAnimeGenres(supabaseAdmin, animeId, genreIds);
 }
 
+// ------------------------
+// ACTIONS
+// ------------------------
+
+//
+// ADD ANIME
+//
 export async function handleAddAnime(formData: FormData): Promise<ActionResponse> {
-    const authResult = await requireAdmin();
-    
-    if (!authResult.success) {
-        return { status: "error", message: authResult.error };
-    }
+    return withAdminAuth(async () => {
+        const supabase = await createAdminClient();
 
-    const formValidation = parseAnimeFormData(formData);
-    if (!formValidation.valid || !formValidation.data) {
-        return { status: "error", message: formValidation.error! };
-    }
+        const parsed = parseAnimeFormData(formData);
+        if (!parsed.valid || !parsed.data)
+            return { status: "error", message: parsed.error! };
 
-    const supabaseAdmin = await createAdminClient();
-    const animeData = createAnimeData(formValidation.data);
+        const animeData = createAnimeData(parsed.data);
 
-    try {
-        const { data: newAnime, error: insertAnimeError } = await supabaseAdmin
-            .from("anime")
-            .insert(animeData)
-            .select('id')
-            .single();
+        try {
+            // Insert anime
+            const { data, error } = await supabase
+                .from("anime")
+                .insert(animeData)
+                .select("id")
+                .single();
 
-        if (insertAnimeError || !newAnime) {
-            if (insertAnimeError?.code === '23505') {
-                return { status: "error", message: "An anime with that name already exists" };
+            if (error) {
+                const duplicate = handleDuplicateError(error, "anime");
+                if (duplicate) return duplicate;
+
+                return { status: "error", message: "Failed to add anime" };
             }
-            console.error("Supabase insert anime error:", insertAnimeError?.message);
-            return { status: "error", message: "Failed to add anime to database" };
-        }
 
-        const genreResult = await insertAnimeGenres(supabaseAdmin, newAnime.id, formValidation.data.genreIds);
-        if (!genreResult.success) {
-            return { status: "warning", message: 'Anime created, but failed to add genres' };
-        }
+            const animeId = data.id;
 
-        revalidatePath("/admin/anime");
-        return { status: "success", message: "Anime added successfully" };
-    } catch (error) {
-        console.error("Unexpected error in handleAddAnime:", error);
-        return { status: "error", message: "An unexpected error occurred" };
-    }
+            // Insert genres
+            const genreResult = await insertAnimeGenres(
+                supabase,
+                animeId,
+                parsed.data.genreIds
+            );
+
+            if (!genreResult.success) {
+                return {
+                    status: "warning",
+                    message: "Anime added, but failed to insert genres",
+                };
+            }
+
+            revalidatePath("/admin/anime");
+            return { status: "success", message: "Anime added successfully" };
+        } catch (error) {
+            return catchActionError(error);
+        }
+    });
 }
 
-export async function handleUpdateAnime(formData: FormData): Promise<ActionResponse> {
-    const authResult = await requireAdmin();
-    
-    if (!authResult.success) {
-        return { status: "error", message: authResult.error };
-    }
+//
+// UPDATE ANIME
+//
+export async function handleUpdateAnime(
+    formData: FormData
+): Promise<ActionResponse> {
+    return withAdminAuth(async () => {
+        const id = formData.get("id") as string;
+        const idValidation = validateAnimeId(id);
+        if (!idValidation.valid)
+            return { status: "error", message: idValidation.error! };
 
-    const id = formData.get('id') as string;
-    const idValidation = validateAnimeId(id);
-    if (!idValidation.valid) {
-        return { status: "error", message: idValidation.error! };
-    }
+        const parsed = parseAnimeFormData(formData);
+        if (!parsed.valid || !parsed.data)
+            return { status: "error", message: parsed.error! };
 
-    const formValidation = parseAnimeFormData(formData);
-    if (!formValidation.valid || !formValidation.data) {
-        return { status: "error", message: formValidation.error! };
-    }
+        const supabase = await createAdminClient();
+        const animeData = createAnimeData(parsed.data);
 
-    const supabaseAdmin = await createAdminClient();
-    const animeData = createAnimeData(formValidation.data);
+        try {
+            const { error } = await supabase
+                .from("anime")
+                .update(animeData)
+                .eq("id", idValidation.id);
 
-    try {
-        const { error: updateAnimeError } = await supabaseAdmin
-            .from('anime')
-            .update(animeData)
-            .eq('id', idValidation.id!);
+            if (error) {
+                return {
+                    status: "error",
+                    message: "Failed to update anime",
+                };
+            }
 
-        if (updateAnimeError) {
-            console.error("Supabase update anime error:", updateAnimeError.message);
-            return { status: "error", message: "Failed to update anime in database" };
+            const genreResult = await updateAnimeGenres(
+                supabase,
+                idValidation.id!,
+                parsed.data.genreIds
+            );
+
+            if (!genreResult.success) {
+                return {
+                    status: "warning",
+                    message: "Anime updated, but failed to update genres",
+                };
+            }
+
+            revalidatePath("/admin/anime");
+            return { status: "success", message: "Anime updated successfully" };
+        } catch (error) {
+            return catchActionError(error);
         }
-
-        const genreResult = await updateAnimeGenres(supabaseAdmin, idValidation.id!, formValidation.data.genreIds);
-        if (!genreResult.success) {
-            return { status: "warning", message: 'Anime updated, but failed to update genres' };
-        }
-
-        revalidatePath("/admin/anime");
-        return { status: "success", message: "Anime updated successfully" };
-    } catch (error) {
-        console.error("Unexpected error in handleUpdateAnime:", error);
-        return { status: "error", message: "An unexpected error occurred" };
-    }
+    });
 }
 
-export async function handleDeleteAnime(animeId: number): Promise<ActionResponse> {
-    const authResult = await requireAdmin();
-    
-    if (!authResult.success) {
-        return { status: "error", message: authResult.error };
-    }
+//
+// DELETE ANIME
+//
+export async function handleDeleteAnime(
+    animeId: number
+): Promise<ActionResponse> {
+    return withAdminAuth(async () => {
+        const idValidation = validateAnimeIdNumber(animeId);
+        if (!idValidation.valid)
+            return { status: "error", message: idValidation.error! };
 
-    const idValidation = validateAnimeIdNumber(animeId);
-    if (!idValidation.valid) {
-        return { status: "error", message: idValidation.error! };
-    }
+        const supabase = await createAdminClient();
 
-    const supabaseAdmin = await createAdminClient();
+        try {
+            await supabase.from("anime_genres").delete().eq("anime_id", animeId);
 
-    try {
-        const { error: deleteGenreError } = await supabaseAdmin
-            .from('anime_genres')
-            .delete()
-            .eq('anime_id', animeId);
+            const { error } = await supabase
+                .from("anime")
+                .delete()
+                .eq("id", animeId);
 
-        if (deleteGenreError) {
-            console.error("Supabase delete genre relations error:", deleteGenreError.message);
-            return { status: "warning", message: "Failed to delete genre relations" };
+            if (error)
+                return {
+                    status: "error",
+                    message: "Failed to delete anime",
+                };
+
+            revalidatePath("/admin/anime");
+            return { status: "success", message: "Anime deleted successfully" };
+        } catch (error) {
+            return catchActionError(error);
         }
-
-        const { error: deleteAnimeError } = await supabaseAdmin
-            .from('anime')
-            .delete()
-            .eq('id', animeId);
-
-        if (deleteAnimeError) {
-            console.error("Supabase delete anime error:", deleteAnimeError.message);
-            return { status: "error", message: "Failed to delete anime" };
-        }
-
-        revalidatePath("/admin/anime");
-        return { status: "success", message: "Anime deleted successfully" };
-    } catch (error) {
-        console.error("Unexpected error in handleDeleteAnime:", error);
-        return { status: "error", message: "An unexpected error occurred" };
-    }
+    });
 }

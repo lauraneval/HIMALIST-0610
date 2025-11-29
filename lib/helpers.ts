@@ -1,4 +1,6 @@
 import type { ActionResponse } from "@/lib/types";
+import { requireAdmin, requireAuth } from "@/utils/auth";
+import { SupabaseClient, User } from "@supabase/supabase-js";
 
 /**
  * Validasi ID number
@@ -87,3 +89,29 @@ export function checkAuthResultWithUser(authResult: { success: boolean; error?: 
     return null;
 }
 
+export async function withAdminAuth<T>(
+    callback: () => Promise<T>
+    ): Promise<T | ActionResponse> {
+    const authResult = await requireAdmin();
+    const authCheck = checkAuthResult(authResult);
+    if (authCheck) return authCheck;
+    return callback();
+}
+
+export async function withUserAuth<T>(
+    fn: (ctx: { user: User; supabase: SupabaseClient }) => Promise<T>
+): Promise<T | ActionResponse> {
+    const authResult = await requireAuth();
+    const authCheck = checkAuthResultWithUser(authResult);
+    if (authCheck) return authCheck;
+
+    return fn({
+        user: authResult.user!,
+        supabase: authResult.supabase!,
+    });
+}
+
+export function catchActionError(error: unknown): ActionResponse {
+    console.error("Action error:", error);
+    return { status: "error", message: getErrorMessage(error) };
+}
