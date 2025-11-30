@@ -10,10 +10,10 @@ import { Button } from "./ui/button";
 import { FormEvent, useState } from "react";
 import { toast } from "sonner";
 import { Check, ChevronsUpDown } from "lucide-react";
-import { cn } from "@/lib/utils";
 import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from "@/components/ui/command";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { handleUpdateAnime } from "@/actions/anime";
+import { cn } from "@/lib/utils";
 
 export default function UpdateAnimeForm({ anime, studios, genres, onSuccess }: UpdateAnimeFormProps){
     const [isSubmitting, setIsSubmitting] = useState(false);
