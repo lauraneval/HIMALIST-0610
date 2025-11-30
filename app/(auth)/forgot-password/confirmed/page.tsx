@@ -2,6 +2,8 @@ import { Button } from "@/components/ui/button";
 import Link from "next/link";
 import { KeyRound } from "lucide-react";
 
+export const dynamic = 'force-dynamic';
+
 export default function ResetSuccessPage() {
   return (
     <div className="flex flex-col items-center justify-center min-h-[calc(100vh-80px)] text-center px-4 bg-[#1e1e1e]">

@@ -12,6 +12,7 @@ type UseSupabaseListOptions<T> = {
     searchValue?: string;
     debounceMs?: number;
     itemsPerPage?: number;
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
     additionalFilters?: (query: any) => any;
 };
 

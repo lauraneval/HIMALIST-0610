@@ -1,10 +1,11 @@
 "use client";
 
+import { Suspense } from "react";
 import { useSearchParams } from "next/navigation";
 import { resetPassword } from "@/actions/auth";
 import AuthForm from "./AuthForm";
 
-const ResetPassword = () => {
+function ResetPasswordForm() {
     const searchParams = useSearchParams();
     const code = searchParams.get("code");
 
@@ -37,6 +38,14 @@ const ResetPassword = () => {
             redirectPath="/forgot-password/confirmed"
             additionalArgs={[code]}
         />
+    );
+}
+
+const ResetPassword = () => {
+    return (
+        <Suspense fallback={<div className="text-center text-muted-foreground">Loading...</div>}>
+            <ResetPasswordForm />
+        </Suspense>
     );
 };
 

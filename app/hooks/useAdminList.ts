@@ -7,6 +7,7 @@ type UseAdminListOptions<T> = {
     orderBy?: { column: string; ascending?: boolean };
     searchColumn?: string;
     itemsPerPage?: number;
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
     additionalFilters?: (query: any) => any;
 };
 

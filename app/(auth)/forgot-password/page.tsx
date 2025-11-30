@@ -1,5 +1,7 @@
 import ForgotPassword from "@/components/ForgotPassword";
 
+export const dynamic = 'force-dynamic';
+
 export default function ForgotPasswordPage() {
   return (
     <div className="w-full flex justify-center px-4 mt-12 md:mt-20">

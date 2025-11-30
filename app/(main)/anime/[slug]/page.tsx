@@ -58,23 +58,27 @@ export default function DetailAnime() {
             setIsInHistory(false);
             const supabase = createClient();
 
-            supabase
-                .from('history')
-                .select('id', { count: 'exact', head: true })
-                .eq('user_id', user.id)
-                .eq('anime_id', animeList.id)
-                .then(({ count, error }) => {
+            const checkHistory = async () => {
+                try {
+                    const { count, error } = await supabase
+                        .from('history')
+                        .select('id', { count: 'exact', head: true })
+                        .eq('user_id', user.id)
+                        .eq('anime_id', animeList.id);
+
                     if (!error && count !== null && count > 0) {
                         setIsInHistory(true);
                     } else if (error) {
                         console.error('Error checking history:', error);
                     }
-                    setIsCheckingHistory(false);
-                })
-                .catch((err) => {
+                } catch (err) {
                     console.error('Error checking history:', err);
+                } finally {
                     setIsCheckingHistory(false);
-                });
+                }
+            };
+
+            checkHistory();
         } else {
             setIsInHistory(false);
             setIsCheckingHistory(false);

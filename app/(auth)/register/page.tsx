@@ -2,6 +2,8 @@ import SignUpForm from "@/components/SignUpForm";
 import Link from "next/link";
 import React from "react";
 
+export const dynamic = 'force-dynamic';
+
 const SignUp = async () => {
   return (
     <div className="w-full flex justify-center px-4 mt-12 md:mt-20">

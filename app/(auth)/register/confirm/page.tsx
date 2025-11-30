@@ -1,5 +1,7 @@
 import { Mail } from "lucide-react";
 
+export const dynamic = 'force-dynamic';
+
 const SignUpConfirm = async () => {
   return (
     <div className="flex flex-col items-center justify-center min-h-[calc(100vh-80px)] text-center px-4 bg-[#1e1e1e] text-foreground">
