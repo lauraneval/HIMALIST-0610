@@ -2,6 +2,7 @@
 
 import { createAdminClient } from "@/utils/auth";
 import { AnimeScore, FetchedAnimeDetails, RecommendedAnime } from "@/lib/types";
+import { validateUserId, extractErrorMessage } from "../lib/helpers";
 
 /**
  * Generates diversified anime recommendations.
@@ -22,8 +23,9 @@ export async function getAnimeRecommendations(
     poolMultiplier: number = 3, // Fetch more candidates initially
     studioLimit: number = 2
 ) {
-    if (!userId || typeof userId !== 'string' || userId.trim().length === 0) {
-        return { status: "error", message: "User ID is required", recommendations: [] };
+    const userIdValidation = validateUserId(userId);
+    if (!userIdValidation.valid) {
+        return { status: "error", message: userIdValidation.error!, recommendations: [] };
     }
 
     const supabaseAdmin = await createAdminClient();
@@ -198,11 +200,11 @@ export async function getAnimeRecommendations(
         return { status: "success", message: "Recommendations generated", recommendations: finalRecommendations };
 
     } catch (error: unknown) {
-        let errorMessage = "Failed to generate recommendations due to an unknown error";
-        if (error instanceof Error) {
-            errorMessage = `Failed to generate recommendations: ${error.message}`;
-        }
         console.error(`Error generating recommendations for user ${userId}:`, error);
-        return { status: "error", message: errorMessage, recommendations: [] };
+        return { 
+            status: "error", 
+            message: extractErrorMessage(error, "Failed to generate recommendations due to an unknown error"), 
+            recommendations: [] 
+        };
     }
 }

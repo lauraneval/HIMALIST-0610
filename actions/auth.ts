@@ -8,7 +8,6 @@ import { Resend } from 'resend';
 import { createClient } from "@/utils/supabase/server";
 import { createAdminClient, requireAuth } from "@/utils/auth";
 import type { AuthResponse, ActionResponse } from "@/lib/types";
-import { getErrorMessage, checkAuthResultWithUser } from "@/lib/helpers";
 
 const resend = new Resend(process.env.RESEND_API_KEY);
 
@@ -74,8 +73,9 @@ export async function handleJoinWaitlist(formData: FormData): Promise<ActionResp
 
         return { status: "success", message: "Berhasil! Silakan cek email konfirmasi Anda." };
     } catch (error) {
-        console.error("Error in handleJoinWaitlist:", error);
-        return { status: "error", message: getErrorMessage(error, "Terjadi kesalahan yang tidak diketahui.") };
+        const errorMessage = error instanceof Error ? error.message : "Terjadi kesalahan yang tidak diketahui.";
+        console.error("Error in handleJoinWaitlist:", errorMessage);
+        return { status: "error", message: errorMessage };
     }
 }
 
@@ -183,10 +183,11 @@ export async function signUp(formData: FormData): Promise<AuthResponse> {
             user: data.user
         } as AuthResponse;
     } catch (error) {
-        console.error("Error in signUp:", error);
+        const errorMessage = error instanceof Error ? error.message : "An unexpected error occurred";
+        console.error("Error in signUp:", errorMessage);
         return {
             status: "error",
-            message: getErrorMessage(error),
+            message: errorMessage,
             user: null
         };
     }
@@ -260,10 +261,11 @@ export async function signIn(formData: FormData): Promise<AuthResponse> {
             user: data.user
         };
     } catch (error) {
-        console.error("Error in signIn:", error);
+        const errorMessage = error instanceof Error ? error.message : "An unexpected error occurred";
+        console.error("Error in signIn:", errorMessage);
         return {
             status: "error",
-            message: getErrorMessage(error),
+            message: errorMessage,
             user: null
         };
     }
@@ -314,8 +316,9 @@ export async function forgotPassword(formData: FormData): Promise<ActionResponse
 
         return { status: "success", message: "Password reset email sent. Please check your inbox." };
     } catch (error) {
-        console.error("Error in forgotPassword:", error);
-        return { status: "error", message: getErrorMessage(error) };
+        const errorMessage = error instanceof Error ? error.message : "An unexpected error occurred";
+        console.error("Error in forgotPassword:", errorMessage);
+        return { status: "error", message: errorMessage };
     }
 }
 
@@ -345,18 +348,17 @@ export async function resetPassword(formData: FormData, code: string): Promise<A
         await supabase.auth.signOut();
         return { status: "success", message: "Password reset successfully. Please sign in with your new password." };
     } catch (error) {
-        console.error("Error in resetPassword:", error);
-        return { status: "error", message: getErrorMessage(error) };
+        const errorMessage = error instanceof Error ? error.message : "An unexpected error occurred";
+        console.error("Error in resetPassword:", errorMessage);
+        return { status: "error", message: errorMessage };
     }
 }
 
 export async function handleUpdateUsername(formData: FormData): Promise<ActionResponse> {
     const authResult = await requireAuth();
-    const authCheck = checkAuthResultWithUser(authResult);
-    if (authCheck) return authCheck;
 
-    if (!authResult.supabase || !authResult.user) {
-        return { status: "error", message: "Authentication failed" };
+    if (!authResult.success || !authResult.user) {
+        return { status: "error", message: authResult.error };
     }
 
     const newUsername = formData.get('username') as string;
@@ -395,7 +397,8 @@ export async function handleUpdateUsername(formData: FormData): Promise<ActionRe
         revalidatePath("/profile");
         return { status: "success", message: "Username updated successfully" };
     } catch (error) {
-        console.error("Error in handleUpdateUsername:", error);
-        return { status: "error", message: getErrorMessage(error) };
+        const errorMessage = error instanceof Error ? error.message : "An unexpected error occurred";
+        console.error("Error in handleUpdateUsername:", errorMessage);
+        return { status: "error", message: errorMessage };
     }
 }

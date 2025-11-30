@@ -5,93 +5,45 @@ import UpdateStudioForm from "@/components/UpdateStudioForm";
 import DeleteStudioDialog from "@/components/DeleteStudioDialog";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogTrigger } from "@/components/ui/dialog";
-import { DropdownMenu, DropdownMenuContent, DropdownMenuTrigger, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuGroup, DropdownMenuItem } from "@/components/ui/dropdown-menu";
 import { TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Studio } from "@/lib/types";
-import { createClient } from "@/utils/supabase/client";
-import { Ellipsis, Search } from "lucide-react";
-import { useCallback, useEffect, useState } from "react";
-import { toast, Toaster } from "sonner";
-import { Input } from "@/components/ui/input";
-import { useDebounce } from "@/app/hooks/useDebounce";
+import { useAdminList } from "@/app/hooks/useAdminList";
+import { AdminSearchBar } from "@/components/AdminSearchBar";
+import { ActionMenu } from "@/components/ActionMenu";
+import { Loader2 } from "lucide-react";
+import { Toaster } from "sonner";
 import { PaginationControls } from "@/components/PaginationControls";
-import { usePagination } from "@/app/hooks/usePagination";
 
 export default function StudioList(){
-    const [studios, setStudio] = useState<Studio[]>([]);
-    const [createDialog, setCreateDialog] = useState(false);
-    const [selectedStudio, setSelectedStudio] = useState<{
-        studio: Studio;
-        action: 'edit' | 'delete';
-    } | null>(null);
-    const [loading, setLoading] = useState(false);
-    const [total, setTotal] = useState(0);
-
-     // --- CUSTOM HOOKS INTEGRATION ---
-    const [search, setSearch] = useState("");
-    const debouncedSearch = useDebounce(search, 500); // Hook Debounce
-    
-        // Hook Pagination (default 20 item per halaman)
-    const { page, limit, onPageChange, resetPage, getTotalPages } = usePagination(20);
-    
-    const supabase = createClient();
-    
-        // Reset halaman ke 1 jika pencarian berubah
-    useEffect(() => {
-        resetPage();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [debouncedSearch]);
-
-    const fetchStudio = useCallback(async () => {
-        try {
-                setLoading(true);
-                let query = supabase
-                    .from("studio")
-                    .select('*', { count: "exact" })
-                    .order("created_at", { ascending: false })
-                    .range((page - 1) * limit, page * limit - 1); // Gunakan page & limit dari hook
-    
-                if (debouncedSearch.trim() !== "") {
-                    query = query.ilike("name", `%${debouncedSearch}%`); // Gunakan debouncedSearch
-                }
-    
-                const { data, error, count } = await query;
-                if (error) throw error;
-    
-                setStudio(data || []);
-                setTotal(count || 0);
-        } catch (err: unknown) {
-                if (err instanceof Error) console.error("Error fetching studio:", err.message);
-                else console.error("Unknown error:", err);
-                toast.error("Failed to retrieve studio data");
-        } finally {
-                setLoading(false);
-        }
-    }, [page, debouncedSearch, limit, supabase]); // Dependency list bersih
-
-    useEffect(() => {
-        fetchStudio();
-    }, [fetchStudio]);
-
-    const totalPages = getTotalPages(total); // Helper dari hook
+    const {
+        data: studios,
+        loading,
+        totalPages,
+        page,
+        onPageChange,
+        search,
+        setSearch,
+        createDialog,
+        setCreateDialog,
+        selectedItem: selectedStudio,
+        setSelectedItem: setSelectedStudio,
+        refetch: fetchStudio,
+    } = useAdminList<Studio>({
+        tableName: "studio",
+        searchColumn: "name",
+        itemsPerPage: 20,
+    });
 
     return (
         <div className="container mx-auto py-8 px-4 md:px-8">
             <Toaster richColors theme="dark" />
             <div className="mb-6 w-full flex flex-col sm:flex-row justify-between items-center sm:items-center gap-4">
                 <h1 className="text-3xl font-bold text-foreground text-center md:text-left w-full md:w-auto">Studio</h1>
-                <div className="relative w-full sm:w-[400px] lg:w-[500px]">
-                    <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-                    <Input
-                        type="search"
-                        placeholder="Search studios..."
-                        value={search}
-                        onChange={(e) => {
-                            setSearch(e.target.value);
-                        }}
-                        className="w-full bg-background border border-muted rounded-md h-10 pl-10 pr-4 placeholder-muted focus:ring-1 focus:ring-secondary focus:border-secondary"
-                    />
-                </div>
+                <AdminSearchBar
+                    value={search}
+                    onChange={setSearch}
+                    placeholder="Search studios..."
+                />
                 <Dialog open={createDialog} onOpenChange={setCreateDialog}>
                     <DialogTrigger asChild>
                         <Button className="font-bold bg-secondary hover:bg-secondary-hover text-foreground w-full sm:w-auto">Add Studio</Button>
@@ -99,9 +51,6 @@ export default function StudioList(){
                     <InsertStudioForm onSuccess={() => {
                         setCreateDialog(false);
                         fetchStudio();
-                        // Optional: Reset search & page?
-                        // setSearchQuery("");
-                        // setCurrentPage(1);
                     }}/>
                 </Dialog>
             </div>
@@ -124,13 +73,13 @@ export default function StudioList(){
                              {loading ? (
                                 <TableRow>
                                     <TableCell colSpan={3} className="text-center text-muted-foreground py-10 h-[50vh]">
-                                        Loading studios...
+                                        <Loader2 className="animate-spin inline-block mr-2" /> Loading studios...
                                     </TableCell>
                                 </TableRow>
                             ) : studios.length === 0 ? (
                                 <TableRow>
                                     <TableCell colSpan={3} className="text-center text-muted-foreground py-10 h-[50vh]">
-                                        No studios found{debouncedSearch ? ` matching "${debouncedSearch}"` : ''}.
+                                        No studios found{search ? ` matching "${search}"` : ''}.
                                     </TableCell>
                                 </TableRow>
                             ) : (
@@ -139,34 +88,11 @@ export default function StudioList(){
                                         <TableCell className="font-medium">{studio.id}</TableCell>
                                         <TableCell>{studio.name}</TableCell>
                                         <TableCell className="text-right pr-4">
-                                            {/* Dropdown Menu */}
-                                            <DropdownMenu>
-                                                <DropdownMenuTrigger asChild className="cursor-pointer text-muted-foreground hover:text-foreground">
-                                                    <Button variant="ghost" size="icon" className="h-8 w-8">
-                                                        <Ellipsis className="h-5 w-5" />
-                                                    </Button>
-                                                </DropdownMenuTrigger>
-                                                <DropdownMenuContent className="w-40 border-border text-foreground" align="end">
-                                                    <DropdownMenuLabel>Actions</DropdownMenuLabel>
-                                                    <DropdownMenuSeparator />
-                                                    <DropdownMenuGroup>
-                                                        <DropdownMenuItem 
-                                                            className="cursor-pointer hover:bg-muted focus:bg-muted focus:text-foreground"
-                                                            onClick={() => setSelectedStudio({ studio, action: 'edit' })} 
-                                                            onSelect={(e) => e.preventDefault()}
-                                                        >
-                                                            Update
-                                                        </DropdownMenuItem>
-                                                        <DropdownMenuItem 
-                                                            className="text-destructive cursor-pointer hover:bg-destructive-foreground focus:bg-destructive-foreground focus:text-foreground"
-                                                            onClick={() => setSelectedStudio({studio, action: 'delete'})} 
-                                                            onSelect={(e) => e.preventDefault()}
-                                                        >
-                                                            Delete
-                                                        </DropdownMenuItem>
-                                                    </DropdownMenuGroup>
-                                                </DropdownMenuContent>
-                                            </DropdownMenu>
+                                            <ActionMenu
+                                                item={studio}
+                                                onEdit={(studio) => setSelectedStudio({ item: studio, action: 'edit' })}
+                                                onDelete={(studio) => setSelectedStudio({ item: studio, action: 'delete' })}
+                                            />
                                         </TableCell>
                                     </TableRow>
                                 ))
@@ -194,7 +120,7 @@ export default function StudioList(){
                         onOpenChange={(open) => { if (!open) setSelectedStudio(null); }}
                     >
                         <UpdateStudioForm
-                            studio={selectedStudio.studio}
+                            studio={selectedStudio.item}
                             onSuccess={() => {
                                 setSelectedStudio(null);
                                 fetchStudio();
@@ -209,7 +135,7 @@ export default function StudioList(){
                             fetchStudio();
                             setSelectedStudio(null);
                         }}
-                        studio={selectedStudio.studio}
+                        studio={selectedStudio.item}
                     />
                 </>
             )}

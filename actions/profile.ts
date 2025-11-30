@@ -2,6 +2,7 @@
 
 import { createAdminClient } from "@/utils/auth";
 import type { ActionResponse } from "@/lib/types";
+import { validateUserId, extractErrorMessage } from "../lib/helpers";
 
 
 const LIKE_SCORE = 5;
@@ -20,8 +21,9 @@ const MAX_HISTORY_SCORE_PER_GENRE = 10;
 
 
 export async function calculateAndSaveUserProfile(userId: string): Promise<ActionResponse> {
-    if (!userId || typeof userId !== 'string' || userId.trim().length === 0) {
-        return { status: "error", message: "User ID is required." };
+    const userIdValidation = validateUserId(userId);
+    if (!userIdValidation.valid) {
+        return { status: "error", message: userIdValidation.error! };
     }
 
     const supabase = await createAdminClient();
@@ -138,12 +140,8 @@ export async function calculateAndSaveUserProfile(userId: string): Promise<Actio
         return { status: "success", message: "User profile updated." };
 
     } catch (error: unknown) {
-        let errorMessage = "Failed to update profile due to an unknown error.";
-        if (error instanceof Error) {
-            errorMessage = `Failed to update profile: ${error.message}`;
-        }
         console.error(`Error calculating profile for user ${userId}:`, error);
-        return { status: "error", message: errorMessage };
+        return { status: "error", message: extractErrorMessage(error, "Failed to update profile due to an unknown error.") };
     }
 }
 

@@ -3,7 +3,6 @@
 import { Search } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useState, useRef } from "react";
-
 import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from "@/components/ui/command";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Button } from "./ui/button";
@@ -79,8 +78,6 @@ export default function SearchBar({ allAnime }: SearchBarProps) {
                                         key={anime.id}
                                         value={anime.name}
                                         onSelect={() => handleSelect(anime.slug)}
-                                        // PERBAIKAN 1: Ganti 'break-words' menjadi 'break-all'
-                                        // break-all: Memaksa pemotongan kata di mana saja, bahkan di tengah karakter
                                         className="cursor-pointer h-auto whitespace-normal break-all py-2 items-start"
                                     >
                                         {anime.name}
@@ -97,7 +94,6 @@ export default function SearchBar({ allAnime }: SearchBarProps) {
                                     router.push(`/search?q=${encodeURIComponent(inputValue)}`);
                                     setOpen(false);
                                 }}
-                                // PERBAIKAN 2: Ganti 'break-words' menjadi 'break-all' di sini juga
                                 className="cursor-pointer text-sm text-secondary justify-center h-auto whitespace-normal break-all py-3 text-center border-t border-neutral-800 mt-1"
                             >
                                 View all results for &quot;{inputValue}&quot;
