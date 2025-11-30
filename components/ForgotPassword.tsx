@@ -16,19 +16,19 @@ const ForgotPassword = () => {
     setError(null);
 
     try {
-      const formData = new FormData(event.currentTarget);
-      const result = await forgotPassword(formData);
+    const formData = new FormData(event.currentTarget);
+    const result = await forgotPassword(formData);
 
       if (result.status === "success") {
-        router.push("/forgot-password/confirm");
-      } else {
+      router.push("/forgot-password/confirm");
+    } else {
         setError(result.message || "Failed to send reset email");
-      }
+    }
     } catch (err) {
       setError("An unexpected error occurred");
       console.error("Forgot password error:", err);
     } finally {
-      setLoading(false);
+    setLoading(false);
     }
   };
 

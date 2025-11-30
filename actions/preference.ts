@@ -5,6 +5,7 @@ import { requireAuth } from "@/utils/auth";
 import { calculateAndSaveUserProfile } from "./profile";
 import type { ActionResponse } from "@/lib/types";
 import { validateId, extractErrorMessage } from "../lib/helpers";
+import { checkDuplicate, updateProfileAfterChange } from "../lib/actionHelpers";
 
 export async function handleAddPreferences(genreId: number, type: 'like' | 'dislike'): Promise<ActionResponse> {
     const authResult = await requireAuth();
@@ -23,18 +24,14 @@ export async function handleAddPreferences(genreId: number, type: 'like' | 'disl
     }
 
     try {
-        const { count, error: checkError } = await authResult.supabase
-            .from('preference')
-            .select('id', { count: 'exact', head: true })
-            .eq('user_id', authResult.user.id)
-            .eq('genre_id', idValidation.id!)
-            .eq('type', type);
+        const duplicateCheck = await checkDuplicate(
+            authResult.supabase,
+            'preference',
+            authResult.user.id,
+            { genre_id: idValidation.id!, type }
+        );
 
-        if (checkError) {
-            console.error("Preference check error:", checkError);
-        }
-
-        if (count !== null && count > 0) {
+        if (duplicateCheck.exists) {
             return { status: "warning", message: `Genre already in ${type} list` };
         }
 
@@ -51,10 +48,7 @@ export async function handleAddPreferences(genreId: number, type: 'like' | 'disl
             return { status: "error", message: "Failed to add preference to database" };
         }
 
-        const profileResult = await calculateAndSaveUserProfile(authResult.user.id);
-        if (profileResult.status === "error") {
-            console.error("Failed to update profile after adding preference:", profileResult.message);
-        }
+        await updateProfileAfterChange(authResult.user.id, calculateAndSaveUserProfile);
 
         revalidatePath("/preferences");
         return { status: "success", message: `Genre added to ${type} list` };
@@ -87,10 +81,7 @@ export async function handleRemovePreferences(preferenceId: number): Promise<Act
             return { status: "error", message: "Failed to remove preference from database" };
         }
 
-        const profileResult = await calculateAndSaveUserProfile(authResult.user.id);
-        if (profileResult.status === "error") {
-            console.error("Failed to update profile after removing preference:", profileResult.message);
-        }
+        await updateProfileAfterChange(authResult.user.id, calculateAndSaveUserProfile);
 
         revalidatePath("/preferences");
         return { status: "success", message: "Preference removed" };

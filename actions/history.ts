@@ -5,6 +5,7 @@ import { requireAuth } from "@/utils/auth";
 import { calculateAndSaveUserProfile } from "./profile";
 import type { ActionResponse } from "@/lib/types";
 import { validateId, extractErrorMessage } from "../lib/helpers";
+import { checkDuplicate, updateProfileAfterChange } from "../lib/actionHelpers";
 
 export async function handleAddToHistory(animeId: number): Promise<ActionResponse> {
     const authResult = await requireAuth();
@@ -19,17 +20,14 @@ export async function handleAddToHistory(animeId: number): Promise<ActionRespons
     }
 
     try {
-        const { count, error: checkError } = await authResult.supabase
-            .from('history')
-            .select('id', { count: 'exact', head: true })
-            .eq('user_id', authResult.user.id)
-            .eq('anime_id', idValidation.id!);
+        const duplicateCheck = await checkDuplicate(
+            authResult.supabase,
+            'history',
+            authResult.user.id,
+            { anime_id: idValidation.id! }
+        );
 
-        if (checkError) {
-            console.error("History check error:", checkError);
-        }
-
-        if (count !== null && count > 0) {
+        if (duplicateCheck.exists) {
             return { status: "warning", message: "Already in your history" };
         }
 
@@ -45,10 +43,7 @@ export async function handleAddToHistory(animeId: number): Promise<ActionRespons
             return { status: "error", message: "Failed to add history to database" };
         }
 
-        const profileResult = await calculateAndSaveUserProfile(authResult.user.id);
-        if (profileResult.status === "error") {
-            console.error("Failed to update profile after adding history:", profileResult.message);
-        }
+        await updateProfileAfterChange(authResult.user.id, calculateAndSaveUserProfile);
 
         revalidatePath("/anime");
         return { status: "success", message: "Added to watched history" };
@@ -81,10 +76,7 @@ export async function handleRemoveFromHistory(historyId: number): Promise<Action
             return { status: "error", message: "Failed to remove history from database" };
         }
 
-        const profileResult = await calculateAndSaveUserProfile(authResult.user.id);
-        if (profileResult.status === "error") {
-            console.error("Failed to update profile after removing history:", profileResult.message);
-        }
+        await updateProfileAfterChange(authResult.user.id, calculateAndSaveUserProfile);
 
         revalidatePath("/watchlist");
         return { status: "success", message: "Removed from watchlist" };

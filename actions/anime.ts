@@ -5,6 +5,7 @@ import { requireAdmin, createAdminClient } from "@/utils/auth";
 import type { ActionResponse } from "@/lib/types";
 import { validateId, handleSupabaseError, extractErrorMessage } from "../lib/helpers";
 import { createSlug } from "@/lib/utils";
+import { handleDeleteEntity } from "../lib/actionHelpers";
 
 // Type untuk Supabase Admin Client
 type SupabaseAdminClient = Awaited<ReturnType<typeof createAdminClient>>;
@@ -202,43 +203,21 @@ export async function handleUpdateAnime(formData: FormData): Promise<ActionRespo
 }
 
 export async function handleDeleteAnime(animeId: number): Promise<ActionResponse> {
-    const authResult = await requireAdmin();
-    
-    if (!authResult.success) {
-        return { status: "error", message: authResult.error };
-    }
+    return handleDeleteEntity(
+        animeId,
+        "anime",
+        "/admin/anime",
+        async (supabaseAdmin, id) => {
+            const { error: deleteGenreError } = await supabaseAdmin
+                .from('anime_genres')
+                .delete()
+                .eq('anime_id', id);
 
-    const idValidation = validateId(animeId, "anime");
-    if (!idValidation.valid) {
-        return { status: "error", message: idValidation.error! };
-    }
-
-    const supabaseAdmin = await createAdminClient();
-
-    try {
-        const { error: deleteGenreError } = await supabaseAdmin
-            .from('anime_genres')
-            .delete()
-            .eq('anime_id', idValidation.id!);
-
-        if (deleteGenreError) {
-            console.error("Supabase delete genre relations error:", deleteGenreError.message);
-            return { status: "warning", message: "Failed to delete genre relations" };
+            if (deleteGenreError) {
+                console.error("Supabase delete genre relations error:", deleteGenreError.message);
+                return { success: false, error: "Failed to delete genre relations" };
+            }
+            return { success: true };
         }
-
-        const { error: deleteAnimeError } = await supabaseAdmin
-            .from('anime')
-            .delete()
-            .eq('id', idValidation.id!);
-
-        if (deleteAnimeError) {
-            return handleSupabaseError(deleteAnimeError, "anime", "delete");
-        }
-
-        revalidatePath("/admin/anime");
-        return { status: "success", message: "Anime deleted successfully" };
-    } catch (error) {
-        console.error("Unexpected error in handleDeleteAnime:", error);
-        return { status: "error", message: extractErrorMessage(error) };
-    }
+    );
 }

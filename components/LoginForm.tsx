@@ -16,19 +16,19 @@ const LoginForm = () => {
     setError(null);
 
     try {
-      const formData = new FormData(event.currentTarget);
+    const formData = new FormData(event.currentTarget);
       const result = await signIn(formData);
 
-      if (result.status === "success") {
-        router.push("/");
-      } else {
+        if (result.status === "success") {
+          router.push("/");
+        } else {
         setError(result.message || "Failed to sign in");
-      }
+        }
     } catch (err) {
       setError("An unexpected error occurred");
       console.error("Login error:", err);
     } finally {
-      setLoading(false);
+    setLoading(false);
     }
   };
 

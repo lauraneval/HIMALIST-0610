@@ -6,8 +6,8 @@ import { headers } from "next/headers";
 import { Resend } from 'resend';
 
 import { createClient } from "@/utils/supabase/server";
-import { createAdminClient, requireAuth } from "@/utils/auth";
 import type { AuthResponse, ActionResponse } from "@/lib/types";
+import { createAdminClient, requireAuth } from "@/utils/auth";
 
 const resend = new Resend(process.env.RESEND_API_KEY);
 
