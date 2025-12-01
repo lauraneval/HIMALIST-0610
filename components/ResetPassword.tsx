@@ -1,18 +1,33 @@
 "use client";
 
-import { Suspense } from "react";
-import { useSearchParams } from "next/navigation";
+import { Suspense, useEffect, useState } from "react";
+import { useSearchParams, useRouter } from "next/navigation";
 import { resetPassword } from "@/actions/auth";
 import AuthForm from "./AuthForm";
 
 function ResetPasswordForm() {
     const searchParams = useSearchParams();
-    const code = searchParams.get("code");
+    const router = useRouter();
+    const [error, setError] = useState<string | null>(null);
 
-    if (!code) {
+    useEffect(() => {
+        // Check if there's an error in the URL
+        const urlError = searchParams.get("error");
+        if (urlError) {
+            setError(decodeURIComponent(urlError));
+        }
+    }, [searchParams]);
+
+    if (error) {
         return (
             <div>
-                <p className="text-red-500 text-sm">Reset code is missing</p>
+                <p className="text-red-500 text-sm mb-4">{error}</p>
+                <button
+                    onClick={() => router.push("/forgot-password")}
+                    className="text-sm text-secondary hover:underline"
+                >
+                    Try again
+                </button>
             </div>
         );
     }
@@ -30,13 +45,11 @@ function ResetPasswordForm() {
                     autoComplete: "new-password",
                 },
             ]}
-            onSubmit={async (formData: FormData, ...args: unknown[]) => {
-                const codeArg = args[0] as string;
-                return resetPassword(formData, codeArg);
+            onSubmit={async (formData: FormData) => {
+                return resetPassword(formData);
             }}
             buttonText="Reset Password"
             redirectPath="/forgot-password/confirmed"
-            additionalArgs={[code]}
         />
     );
 }

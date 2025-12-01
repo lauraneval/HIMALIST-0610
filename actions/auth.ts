@@ -116,7 +116,8 @@ export async function signUp(formData: FormData): Promise<AuthResponse> {
         };
     }
 
-    const confirmationUrl = `${process.env.NEXT_PUBLIC_SITE_URL}/auth/confirm`;
+    const origin = (await headers()).get("origin");
+    const confirmationUrl = `${origin || process.env.NEXT_PUBLIC_SITE_URL}/auth/confirm`;
 
     try {
         const { error, data } = await supabase.auth.signUp({
@@ -272,21 +273,14 @@ export async function signIn(formData: FormData): Promise<AuthResponse> {
 }
 
 export async function signOut(): Promise<void> {
-    try {
-        const supabase = await createClient();
-        const { error } = await supabase.auth.signOut();
-
-        if (error) {
-            console.error("Error signing out:", error.message);
-            redirect("/error");
-        }
-
-        revalidatePath("/", "layout");
-        redirect("/login");
-    } catch (error) {
-        console.error("Unexpected error in signOut:", error);
+    const supabase = await createClient();
+    const { error } = await supabase.auth.signOut();
+    if (error) {
+        console.error("Error signing out:", error.message);
         redirect("/error");
     }
+    revalidatePath("/", "layout");
+    redirect("/login");
 }
 
 export async function forgotPassword(formData: FormData): Promise<ActionResponse> {
@@ -300,10 +294,11 @@ export async function forgotPassword(formData: FormData): Promise<ActionResponse
         const supabase = await createClient();
         const origin = (await headers()).get("origin");
 
+        // Redirect to the route handler that will exchange the code for a session
         const { error } = await supabase.auth.resetPasswordForEmail(
             email.trim(),
             {
-                redirectTo: `${origin}/reset-password`
+                redirectTo: `${origin}/auth/reset-password`
             }
         );
 
@@ -322,7 +317,7 @@ export async function forgotPassword(formData: FormData): Promise<ActionResponse
     }
 }
 
-export async function resetPassword(formData: FormData, code: string): Promise<ActionResponse> {
+export async function resetPassword(formData: FormData): Promise<ActionResponse> {
     const password = formData.get("password") as string;
 
     if (!password || password.length < 6) {
@@ -331,12 +326,18 @@ export async function resetPassword(formData: FormData, code: string): Promise<A
 
     try {
         const supabase = await createClient();
-        const { error: CodeError } = await supabase.auth.exchangeCodeForSession(code);
-
-        if (CodeError) {
-            return { status: "error", message: CodeError.message };
+        
+        // Verify user is authenticated (session should be established from code exchange)
+        const { data: { user }, error: userError } = await supabase.auth.getUser();
+        
+        if (userError || !user) {
+            return { 
+                status: "error", 
+                message: "Session expired. Please request a new password reset link." 
+            };
         }
 
+        // Update the password - the session is already established from the code exchange
         const { error } = await supabase.auth.updateUser({
             password: password
         });
@@ -345,6 +346,7 @@ export async function resetPassword(formData: FormData, code: string): Promise<A
             return { status: "error", message: error.message };
         }
 
+        // Sign out after password reset
         await supabase.auth.signOut();
         return { status: "success", message: "Password reset successfully. Please sign in with your new password." };
     } catch (error) {

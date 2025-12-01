@@ -85,3 +85,6 @@ export default function DeleteDialog<T extends { id: number; name: string }>({
     );
 }
 
+
+
+
