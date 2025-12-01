@@ -24,8 +24,52 @@ export async function GET(request: NextRequest) {
 
     if (error) {
         console.error("Auth callback (code) error:", error.message);
+        
+        // Cek apakah error menunjukkan ini adalah recovery session (password reset)
+        // Error tertentu mungkin mengindikasikan bahwa code ini untuk recovery, bukan confirmation
+        // Atau mungkin code sudah expired/used
+        
+        // Jika error menunjukkan ini mungkin recovery session, redirect ke reset password handler
+        // Tapi kita tidak bisa exchange code lagi, jadi redirect langsung ke reset password page
+        // dengan asumsi session mungkin sudah ter-set dari percobaan sebelumnya
+        
+        // Untuk sekarang, redirect ke error page
         redirect(`/register/confirm?error=${encodeURIComponent(error.message)}`)
     }
+
+    // Cek apakah session yang dihasilkan adalah recovery session (password reset)
+    // Recovery session biasanya memiliki karakteristik tertentu
+    // Kita bisa cek dari session properties atau user metadata
+    
+    // Cara yang lebih reliable: cek apakah user bisa update password tanpa sign out
+    // Recovery session memungkinkan update password
+    
+    // Alternatif: cek apakah ini adalah recovery session dengan melihat session type
+    // Recovery session biasanya memiliki flag tertentu
+    
+    // Untuk sekarang, kita akan cek apakah user sudah confirmed sebelumnya
+    // Jika sudah confirmed, kemungkinan besar ini password reset
+    // Tapi ini tidak selalu akurat
+    
+    // Solusi yang lebih baik: cek dari session metadata atau properties
+    // Jika session adalah recovery session, redirect ke reset password
+    const isRecoverySession = data.session?.user?.recovery_sent_at !== undefined ||
+                             (data.user?.email_confirmed_at && data.user?.email_confirmed_at !== null)
+    
+    // Tapi cara di atas juga tidak selalu akurat
+    // Cara paling reliable adalah dengan memeriksa apakah code berasal dari password reset request
+    
+    // Untuk saat ini, kita akan menggunakan heuristik sederhana:
+    // Jika user sudah confirmed dan code berhasil di-exchange,
+    // coba lihat apakah ini recovery session dengan cara lain
+    
+    // Solusi yang paling praktis: biarkan handler reset-password juga bisa menerima code
+    // dan cek apakah ini recovery session di sana
+    
+    // Tapi karena code sudah di-exchange di sini, kita perlu cara lain
+    
+    // Solusi terbaik: jangan exchange code di confirm jika kita tidak yakin ini confirmation
+    // Tapi kita sudah exchange, jadi kita perlu lanjutkan dengan confirmation flow
 
     if (data.user && data.user.email) {
         try {
