@@ -322,10 +322,12 @@ export async function forgotPassword(formData: FormData): Promise<ActionResponse
         }
 
         // Redirect to the route handler that will exchange the code for a session
+        // Tambahkan parameter type=recovery untuk memastikan handler bisa membedakan
+        const resetPasswordUrl = `${baseUrl}/auth/reset-password?type=recovery`
         const { error } = await supabase.auth.resetPasswordForEmail(
             email.trim(),
             {
-                redirectTo: `${baseUrl}/auth/reset-password`
+                redirectTo: resetPasswordUrl
             }
         );
 

@@ -51,24 +51,15 @@ export async function updateSession(request: NextRequest) {
     }
 
     // Handle code parameter at root path (fallback for Supabase email redirects)
-    // If Supabase redirects to root with code, redirect to appropriate handler
+    // If Supabase redirects to root with code, redirect to universal callback handler
     const code = request.nextUrl.searchParams.get('code')
     const type = request.nextUrl.searchParams.get('type')
     
     if (code && request.nextUrl.pathname === '/') {
-        // Redirect to appropriate handler based on type
-        // If type=recovery, it's password reset, otherwise it's email confirmation
+        // Redirect to universal callback handler yang akan menentukan jenisnya
         const url = request.nextUrl.clone()
-        if (type === 'recovery') {
-            url.pathname = '/auth/reset-password'
-        } else {
-            url.pathname = '/auth/confirm'
-        }
-        // Preserve code and type parameters
-        url.searchParams.set('code', code)
-        if (type) {
-            url.searchParams.set('type', type)
-        }
+        url.pathname = '/auth/callback'
+        // Preserve semua query parameters
         return NextResponse.redirect(url)
     }
 
