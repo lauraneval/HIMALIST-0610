@@ -117,7 +117,21 @@ export async function signUp(formData: FormData): Promise<AuthResponse> {
     }
 
     const origin = (await headers()).get("origin");
-    const confirmationUrl = `${origin || process.env.NEXT_PUBLIC_SITE_URL}/auth/confirm`;
+    // Use full URL with protocol, fallback to environment variable
+    let baseUrl = origin || process.env.NEXT_PUBLIC_SITE_URL || '';
+    
+    // Ensure URL has protocol (https for production, http for local)
+    if (baseUrl && !baseUrl.startsWith('http')) {
+        baseUrl = `https://${baseUrl.replace(/^https?:\/\//, '')}`;
+    }
+    
+    // Fallback if still empty
+    if (!baseUrl) {
+        console.warn('No base URL found, using default');
+        baseUrl = 'https://himalist.site';
+    }
+    
+    const confirmationUrl = `${baseUrl}/auth/confirm`;
 
     try {
         const { error, data } = await supabase.auth.signUp({
@@ -293,12 +307,25 @@ export async function forgotPassword(formData: FormData): Promise<ActionResponse
     try {
         const supabase = await createClient();
         const origin = (await headers()).get("origin");
+        // Use full URL with protocol, fallback to environment variable
+        let baseUrl = origin || process.env.NEXT_PUBLIC_SITE_URL || '';
+        
+        // Ensure URL has protocol (https for production, http for local)
+        if (baseUrl && !baseUrl.startsWith('http')) {
+            baseUrl = `https://${baseUrl.replace(/^https?:\/\//, '')}`;
+        }
+        
+        // Fallback if still empty
+        if (!baseUrl) {
+            console.warn('No base URL found, using default');
+            baseUrl = 'https://himalist.site';
+        }
 
         // Redirect to the route handler that will exchange the code for a session
         const { error } = await supabase.auth.resetPasswordForEmail(
             email.trim(),
             {
-                redirectTo: `${origin}/auth/reset-password`
+                redirectTo: `${baseUrl}/auth/reset-password`
             }
         );
 
