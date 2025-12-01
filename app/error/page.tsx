@@ -51,7 +51,7 @@ export default function ErrorPage({
         )}
 
         {/* Tombol Actions */}
-        <div className="mt-8 flex flex-col sm:flex-row gap-4 w-full">
+        <div className="mt-8 flex flex-col sm:flex-row gap-4 w-full justify-center items-center">
           <Button
             onClick={reset}
             size="lg"
