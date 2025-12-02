@@ -42,63 +42,33 @@ export async function GET(request: NextRequest) {
     // PRIORITY 3: Jika type tidak ada, exchange code dan detect dari session
     const supabase = await createClient()
     
-    try {
-        console.log('[AUTH CALLBACK] Exchanging code to detect session type...')
-        const { data, error } = await supabase.auth.exchangeCodeForSession(code)
-        
-        if (error) {
-            console.error('[AUTH CALLBACK] Code exchange error:', error.message)
-            redirect(`/register/confirm?error=${encodeURIComponent(error.message)}`)
-        }
+    console.log('[AUTH CALLBACK] Exchanging code to detect session type...')
+    const { data, error } = await supabase.auth.exchangeCodeForSession(code)
+    
+    if (error) {
+        console.error('[AUTH CALLBACK] Code exchange error:', error.message)
+        redirect(`/register/confirm?error=${encodeURIComponent(error.message)}`)
+    }
 
-        // Cek apakah ini recovery session dengan cara yang lebih reliable
-        // Recovery session biasanya terjadi ketika:
-        // 1. User sudah confirmed sebelumnya (email_confirmed_at sudah ada)
-        // 2. Code berasal dari password reset request
-        
-        const userEmailConfirmed = data.user?.email_confirmed_at !== null && 
-                                   data.user?.email_confirmed_at !== undefined
-        
-        // Heuristik: Jika user sudah confirmed, kemungkinan besar ini password reset
-        // karena email confirmation biasanya untuk user yang belum confirmed
-        // TAPI: Ini tidak selalu akurat, jadi kita perlu cara lain
-        
-        // Cara yang lebih baik: Cek dari referer atau request metadata
-        const referer = request.headers.get('referer') || ''
-        const isFromPasswordReset = referer.includes('reset-password') || 
-                                   referer.includes('forgot-password')
-        
-        console.log('[AUTH CALLBACK] User confirmed:', userEmailConfirmed, 'Referer:', referer)
-        
-        // Decision logic:
-        // - Jika referer menunjukkan password reset flow → password reset
-        // - Jika user sudah confirmed DAN tidak ada indikasi signup baru → kemungkinan password reset
-        // - Jika user belum confirmed → email confirmation
-        // - Default → email confirmation (konservatif)
-        
-        if (isFromPasswordReset) {
-            console.log('[AUTH CALLBACK] Detected password reset from referer, redirecting to reset-password')
-            redirect('/reset-password')
-        }
-        
-        // Jika user sudah confirmed, coba asumsi ini password reset
-        // Tapi kita perlu lebih hati-hati karena user bisa confirm email setelah signup
-        // Untuk sekarang, kita akan default ke email confirmation jika tidak yakin
-        // User bisa request password reset lagi jika ini salah
-        
-        if (!userEmailConfirmed) {
-            // User belum confirmed, pasti ini email confirmation
-            console.log('[AUTH CALLBACK] User not confirmed, handling email confirmation')
-        } else {
-            // User sudah confirmed - bisa jadi password reset atau re-confirmation
-            // Karena tidak ada cara yang 100% akurat, kita akan default ke password reset
-            // karena lebih umum untuk user yang sudah confirmed
-            console.log('[AUTH CALLBACK] User confirmed, assuming password reset')
-            redirect('/reset-password')
-        }
-
-        // Handle email confirmation
-        console.log('[AUTH CALLBACK] Handling email confirmation...')
+    // Cek apakah ini recovery session
+    const userEmailConfirmed = data.user?.email_confirmed_at !== null && 
+                               data.user?.email_confirmed_at !== undefined
+    
+    const referer = request.headers.get('referer') || ''
+    const isFromPasswordReset = referer.includes('reset-password') || 
+                               referer.includes('forgot-password')
+    
+    console.log('[AUTH CALLBACK] User confirmed:', userEmailConfirmed, 'Referer:', referer)
+    
+    // Decision logic
+    if (isFromPasswordReset) {
+        console.log('[AUTH CALLBACK] Detected password reset from referer, redirecting to /reset-password')
+        redirect('/reset-password')
+    }
+    
+    if (!userEmailConfirmed) {
+        // User belum confirmed, pasti ini email confirmation
+        console.log('[AUTH CALLBACK] User not confirmed, handling email confirmation...')
         
         const supabaseAdmin = createServerAdmin(
             process.env.NEXT_PUBLIC_SUPABASE_URL!,
@@ -125,14 +95,14 @@ export async function GET(request: NextRequest) {
             }
         }
 
-        // Sign out the user after confirmation so they need to log in
         await supabase.auth.signOut();
         
         console.log('[AUTH CALLBACK] Email confirmation complete, redirecting to /register/confirmed')
         redirect('/register/confirmed')
-        
-    } catch (error) {
-        console.error("[AUTH CALLBACK] Unexpected error:", error)
-        redirect(`/register/confirm?error=${encodeURIComponent('Unexpected error occurred')}`)
     }
+    
+    // User sudah confirmed - kemungkinan besar ini password reset
+    // Session sudah di-exchange, jadi langsung redirect ke halaman reset password
+    console.log('[AUTH CALLBACK] User confirmed, assuming password reset - redirecting to /reset-password')
+    redirect('/reset-password')
 }
