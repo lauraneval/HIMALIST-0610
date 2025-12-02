@@ -305,6 +305,48 @@ export async function forgotPassword(formData: FormData): Promise<ActionResponse
     }
 
     try {
+        // Cek status email di waitlist sebelum mengirim email reset
+        const supabaseAdmin = await createAdminClient();
+        const { data: waitlistData, error: waitlistError } = await supabaseAdmin
+            .from('waitlist')
+            .select('status')
+            .eq('email', email.trim())
+            .maybeSingle();
+
+        // Jika email tidak ada di waitlist (error PGRST116 berarti tidak ditemukan)
+        if (waitlistError) {
+            // PGRST116 adalah error code untuk "no rows returned" di Supabase
+            if (waitlistError.code === 'PGRST116' || waitlistError.message.includes('No rows')) {
+                return {
+                    status: "error",
+                    message: "Email not registered or not found"
+                };
+            }
+            // Error lain, log dan return generic error
+            console.error("Error checking waitlist:", waitlistError.message);
+            return {
+                status: "error",
+                message: "An error occurred while checking email. Please try again."
+            };
+        }
+
+        // Jika email tidak ada di waitlist (data null)
+        if (!waitlistData) {
+            return {
+                status: "error",
+                message: "Email not registered or not found"
+            };
+        }
+
+        // Jika email ada tapi status masih pending_confirmation
+        if (waitlistData.status === 'pending_confirmation') {
+            return {
+                status: "error",
+                message: "Email has been registered but not verified"
+            };
+        }
+
+        // Jika email ada dan status confirmed, lanjutkan dengan reset password
         const supabase = await createClient();
         const origin = (await headers()).get("origin");
         // Use full URL with protocol, fallback to environment variable
