@@ -321,9 +321,9 @@ export async function forgotPassword(formData: FormData): Promise<ActionResponse
             baseUrl = 'https://himalist.site';
         }
 
-        // Redirect to the route handler that will exchange the code for a session
-        // Tambahkan parameter type=recovery untuk memastikan handler bisa membedakan
-        const resetPasswordUrl = `${baseUrl}/auth/reset-password?type=recovery`
+        // Redirect langsung ke route handler reset-password yang akan exchange code
+        // Gunakan URL yang jelas untuk password reset
+        const resetPasswordUrl = `${baseUrl}/auth/reset-password`
         const { error } = await supabase.auth.resetPasswordForEmail(
             email.trim(),
             {

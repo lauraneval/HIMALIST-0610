@@ -50,59 +50,100 @@ export async function GET(request: NextRequest) {
         redirect(`/register/confirm?error=${encodeURIComponent(error.message)}`)
     }
 
-    // Cek apakah ini recovery session
-    const userEmailConfirmed = data.user?.email_confirmed_at !== null && 
-                               data.user?.email_confirmed_at !== undefined
+    // Cek status user di waitlist untuk menentukan apakah ini sign up atau password reset
+    // Logika:
+    // - Jika user ada di waitlist dengan status 'confirmed' → password reset (user sudah pernah sign up)
+    // - Jika user ada di waitlist dengan status 'pending_confirmation' → sign up (sedang confirm email)
+    // - Jika user tidak ada di waitlist → sign up (user baru atau belum ada di waitlist)
+    
+    const supabaseAdmin = createServerAdmin(
+        process.env.NEXT_PUBLIC_SUPABASE_URL!,
+        process.env.SUPABASE_SERVICE_ROLE_KEY!
+    );
+    
+    let waitlistStatus: string | null = null
+    if (data.user && data.user.email) {
+        try {
+            const { data: waitlistData, error: waitlistError } = await supabaseAdmin
+                .from('waitlist')
+                .select('status')
+                .eq('email', data.user.email)
+                .single();
+            
+            if (!waitlistError && waitlistData) {
+                waitlistStatus = waitlistData.status
+            }
+        } catch (e: unknown) {
+            if (e instanceof Error) {
+                console.error("[AUTH CALLBACK] Error checking waitlist:", e.message);
+            }
+        }
+    }
     
     const referer = request.headers.get('referer') || ''
     const isFromPasswordReset = referer.includes('reset-password') || 
                                referer.includes('forgot-password')
     
-    console.log('[AUTH CALLBACK] User confirmed:', userEmailConfirmed, 'Referer:', referer)
+    console.log('[AUTH CALLBACK] Waitlist status:', waitlistStatus || 'not found', 'Referer:', referer)
     
-    // Decision logic
+    // Decision logic berdasarkan waitlist status:
+    // 1. Jika referer menunjukkan password reset flow → password reset
+    // 2. Jika waitlist status = 'confirmed' → password reset (user sudah pernah sign up dan confirmed)
+    // 3. Jika waitlist status = 'pending_confirmation' atau tidak ada → sign up (email confirmation)
+    
     if (isFromPasswordReset) {
         console.log('[AUTH CALLBACK] Detected password reset from referer, redirecting to /reset-password')
         redirect('/reset-password')
     }
     
-    if (!userEmailConfirmed) {
-        // User belum confirmed, pasti ini email confirmation
-        console.log('[AUTH CALLBACK] User not confirmed, handling email confirmation...')
-        
-        const supabaseAdmin = createServerAdmin(
-            process.env.NEXT_PUBLIC_SUPABASE_URL!,
-            process.env.SUPABASE_SERVICE_ROLE_KEY!
-        );
-
-        if (data.user && data.user.email) {
-            try {
-                const { error: updateError } = await supabaseAdmin
-                    .from('waitlist')
-                    .update({ status: 'confirmed' })
-                    .eq('email', data.user.email)
-                    .eq('status', 'pending_confirmation');
-
-                if (updateError) {
-                    console.error("[AUTH CALLBACK] Failed to update waitlist status:", updateError.message);
-                } else {
-                    console.log(`[AUTH CALLBACK] Waitlist status updated for: ${data.user.email}`);
-                }
-            } catch (e: unknown) {
-                if (e instanceof Error) {
-                    console.error("[AUTH CALLBACK] Exception during waitlist update:", e.message);
-                }
-            }
-        }
-
-        await supabase.auth.signOut();
-        
-        console.log('[AUTH CALLBACK] Email confirmation complete, redirecting to /register/confirmed')
-        redirect('/register/confirmed')
+    if (waitlistStatus === 'confirmed') {
+        // User sudah ada di waitlist dengan status confirmed
+        // Ini berarti user sudah pernah sign up sebelumnya, jadi ini adalah password reset
+        console.log('[AUTH CALLBACK] User has confirmed status in waitlist, assuming password reset')
+        redirect('/reset-password')
     }
     
-    // User sudah confirmed - kemungkinan besar ini password reset
-    // Session sudah di-exchange, jadi langsung redirect ke halaman reset password
-    console.log('[AUTH CALLBACK] User confirmed, assuming password reset - redirecting to /reset-password')
-    redirect('/reset-password')
+    // Fallback: Jika user tidak ada di waitlist tapi sudah confirmed sebelumnya
+    // Ini bisa terjadi jika user sign up sebelum waitlist feature ada
+    // Dalam kasus ini, kemungkinan besar ini password reset
+    const userEmailConfirmed = data.user?.email_confirmed_at !== null && 
+                               data.user?.email_confirmed_at !== undefined
+    
+    if (!waitlistStatus && userEmailConfirmed) {
+        // User tidak ada di waitlist tapi sudah confirmed
+        // Kemungkinan besar ini password reset untuk user yang sign up sebelum waitlist feature
+        console.log('[AUTH CALLBACK] User not in waitlist but already confirmed, assuming password reset')
+        redirect('/reset-password')
+    }
+    
+    // User tidak ada di waitlist atau status adalah 'pending_confirmation'
+    // Ini berarti user sedang melakukan sign up/email confirmation
+    console.log('[AUTH CALLBACK] User not in waitlist or pending confirmation, handling email confirmation (sign up)')
+    
+    // Handle email confirmation (sign up)
+    if (data.user && data.user.email) {
+        try {
+            const { error: updateError } = await supabaseAdmin
+                .from('waitlist')
+                .update({ status: 'confirmed' })
+                .eq('email', data.user.email)
+                .eq('status', 'pending_confirmation');
+
+            if (updateError) {
+                console.error("[AUTH CALLBACK] Failed to update waitlist status:", updateError.message);
+            } else {
+                console.log(`[AUTH CALLBACK] Waitlist status updated for: ${data.user.email}`);
+            }
+        } catch (e: unknown) {
+            if (e instanceof Error) {
+                console.error("[AUTH CALLBACK] Exception during waitlist update:", e.message);
+            }
+        }
+    }
+
+    // Sign out the user after confirmation so they need to log in
+    await supabase.auth.signOut();
+    
+    console.log('[AUTH CALLBACK] Email confirmation complete, redirecting to /register/confirmed')
+    redirect('/register/confirmed')
 }
