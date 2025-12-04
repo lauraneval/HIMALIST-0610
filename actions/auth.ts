@@ -131,7 +131,7 @@ export async function signUp(formData: FormData): Promise<AuthResponse> {
         baseUrl = 'https://himalist.site';
     }
     
-    const confirmationUrl = `${baseUrl}/auth/confirm?type=signup`;
+    const confirmationUrl = `${baseUrl}/auth/confirm`;
 
     try {
         const { error, data } = await supabase.auth.signUp({
