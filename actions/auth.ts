@@ -11,74 +11,6 @@ import { createAdminClient, requireAuth } from "@/utils/auth";
 
 const resend = new Resend(process.env.RESEND_API_KEY);
 
-export async function handleJoinWaitlist(formData: FormData): Promise<ActionResponse> {
-    const email = formData.get('email') as string;
-    const fromEmail = process.env.RESEND_FROM_EMAIL;
-    const audienceId = process.env.RESEND_WAITLIST_AUDIENCE_ID;
-
-    if (!email?.trim() || !fromEmail || !audienceId) {
-        return { status: "error", message: "Konfigurasi server tidak lengkap." };
-    }
-
-    const trimmedEmail = email.trim();
-    if (!trimmedEmail.includes('@') || !trimmedEmail.includes('.')) {
-        return { status: "error", message: "Alamat email tidak valid." };
-    }
-
-    const supabase = await createClient();
-
-    try {
-        const { error: supabaseError } = await supabase
-            .from('waitlist')
-            .insert({ email: trimmedEmail, status: 'pending' });
-
-        if (supabaseError) {
-            if (supabaseError.code === '23505') {
-                return { status: "warning", message: "Email ini sudah terdaftar di daftar tunggu!" };
-            }
-            console.error("Supabase error:", supabaseError.message);
-            return { status: "error", message: "Gagal mendaftar ke waitlist." };
-        }
-
-        if (audienceId) {
-            const { error: audienceError } = await resend.contacts.create({
-                email: trimmedEmail,
-                audienceId: audienceId,
-            });
-
-            if (audienceError) {
-                console.warn("Gagal menambahkan kontak ke Resend Audience:", audienceError.message);
-            }
-        }
-
-        if (fromEmail) {
-            const { error: emailError } = await resend.emails.send({
-                from: `HimaList <${fromEmail}>`,
-                to: trimmedEmail,
-                subject: "You're on the HimaList Waitlist! 🚀",
-                html: `
-                    <div style="font-family: sans-serif; text-align: center; padding: 20px;">
-                        <h1 style="color: #ff6600;">HimaList</h1>
-                        <h2>You&apos;re Officially on the Waitlist!</h2>
-                        <p>Terima kasih telah mendaftar. Kami akan segera menghubungimu jika pendaftaran penuh sudah dibuka.</p>
-                        <p style="font-size: 0.9em; color: #777;">Stay tuned!</p>
-                    </div>
-                `,
-            });
-
-            if (emailError) {
-                console.warn("Gagal mengirim email konfirmasi waitlist:", emailError.message);
-            }
-        }
-
-        return { status: "success", message: "Berhasil! Silakan cek email konfirmasi Anda." };
-    } catch (error) {
-        const errorMessage = error instanceof Error ? error.message : "Terjadi kesalahan yang tidak diketahui.";
-        console.error("Error in handleJoinWaitlist:", errorMessage);
-        return { status: "error", message: errorMessage };
-    }
-}
-
 export async function getUserSession(): Promise<AuthResponse | null> {
     try {
         const supabase = await createClient();
@@ -225,6 +157,51 @@ export async function signIn(formData: FormData): Promise<AuthResponse> {
     }
 
     try {
+        // Cek status email di tabel waitlist terlebih dahulu
+        const supabaseAdmin = await createAdminClient();
+        const { data: waitlistData, error: waitlistError } = await supabaseAdmin
+            .from('waitlist')
+            .select('status')
+            .eq('email', credentials.email.trim())
+            .maybeSingle();
+
+        // Jika email tidak ada di waitlist (error PGRST116 berarti tidak ditemukan)
+        if (waitlistError) {
+            // PGRST116 adalah error code untuk "no rows returned" di Supabase
+            if (waitlistError.code === 'PGRST116' || waitlistError.message.includes('No rows')) {
+                return {
+                    status: "error",
+                    message: "User not found please sign up first.",
+                    user: null
+                };
+            }
+
+            console.error("Error checking waitlist on signIn:", waitlistError.message);
+            return {
+                status: "error",
+                message: "An error occurred while checking your account. Please try again.",
+                user: null
+            };
+        }
+
+        // Jika email tidak ada di waitlist (data null)
+        if (!waitlistData) {
+            return {
+                status: "error",
+                message: "User not found please sign up first.",
+                user: null
+            };
+        }
+
+        // Jika email ada tapi status masih pending_confirmation
+        if (waitlistData.status === 'pending_confirmation') {
+            return {
+                status: "error",
+                message: "Your account has not been verified yet. Please check your email to complete the verification process.",
+                user: null
+            };
+        }
+
         const { error, data } = await supabase.auth.signInWithPassword({
             email: credentials.email.trim(),
             password: credentials.password,
@@ -424,6 +401,158 @@ export async function resetPassword(formData: FormData): Promise<ActionResponse>
         const errorMessage = error instanceof Error ? error.message : "An unexpected error occurred";
         console.error("Error in resetPassword:", errorMessage);
         return { status: "error", message: errorMessage };
+    }
+}
+
+async function getBaseUrlForAuth(): Promise<string> {
+    const origin = (await headers()).get("origin");
+    // Use full URL with protocol, fallback to environment variable
+    let baseUrl = origin || process.env.NEXT_PUBLIC_SITE_URL || "";
+
+    // Ensure URL has protocol (https for production, http for local)
+    if (baseUrl && !baseUrl.startsWith("http")) {
+        baseUrl = `https://${baseUrl.replace(/^https?:\/\//, "")}`;
+    }
+
+    // Fallback if still empty
+    if (!baseUrl) {
+        console.warn("No base URL found, using default");
+        baseUrl = "https://himalist.site";
+    }
+
+    return baseUrl;
+}
+
+async function checkWaitlistForResend(
+    email: string
+): Promise<ActionResponse<{ canResend: boolean }>> {
+    const trimmedEmail = email.trim();
+
+    if (!trimmedEmail) {
+        return {
+            status: "error",
+            message: "Invalid email address.",
+        };
+    }
+
+    try {
+        const supabaseAdmin = await createAdminClient();
+        const { data: waitlistData, error: waitlistError } = await supabaseAdmin
+            .from("waitlist")
+            .select("status")
+            .eq("email", trimmedEmail)
+            .maybeSingle();
+
+        // Jika email tidak ada di waitlist → dianggap tidak valid
+        if (waitlistError) {
+            if (
+                waitlistError.code === "PGRST116" ||
+                waitlistError.message.includes("No rows")
+            ) {
+                return {
+                    status: "error",
+                    message: "Email not found. Please register first.",
+                };
+            }
+
+            console.error(
+                "Error checking waitlist for resend:",
+                waitlistError.message
+            );
+            return {
+                status: "error",
+                message:
+                    "An error occurred while checking the email status. Please try again.",
+            };
+        }
+
+        if (!waitlistData) {
+            return {
+                status: "error",
+                message: "Email not registered. Please sign up first.",
+            };
+        }
+
+        // Jika status masih pending_confirmation → TIDAK boleh resend (sesuai requirement)
+        if (waitlistData.status === "confirmed") {
+            return {
+                status: "error",
+                message:
+                    "This email is already verified. Please login instead",
+            };
+        }
+
+        // Jika status lain (misalnya confirmed), anggap boleh kirim ulang untuk berjaga-jaga
+        return {
+            status: "success",
+            message: "Email is valid for resending verification.",
+            data: { canResend: true },
+        };
+    } catch (error) {
+        const errorMessage =
+            error instanceof Error ? error.message : "An unexpected error occurred";
+        console.error("Exception when checking waitlist for resend:", errorMessage);
+        return {
+            status: "error",
+            message: "An error occurred while checking the email status.",
+        };
+    }
+}
+
+export async function checkResendEligibility(
+    formData: FormData
+): Promise<ActionResponse<{ canResend: boolean }>> {
+    const email = formData.get("email") as string;
+    return checkWaitlistForResend(email);
+}
+
+export async function resendVerificationEmail(
+    formData: FormData
+): Promise<ActionResponse> {
+    const email = formData.get("email") as string;
+
+    const eligibility = await checkWaitlistForResend(email);
+
+    if (eligibility.status !== "success" || !eligibility.data?.canResend) {
+        return {
+            status: eligibility.status,
+            message: eligibility.message,
+        };
+    }
+
+    try {
+        const supabase = await createClient();
+        const baseUrl = await getBaseUrlForAuth();
+        const confirmationUrl = `${baseUrl}/auth/confirm`;
+
+        const { error } = await supabase.auth.resend({
+            type: "signup",
+            email: email.trim(),
+            options: {
+                emailRedirectTo: confirmationUrl,
+            },
+        });
+
+        if (error) {
+            return {
+                status: "error",
+                message: error.message,
+            };
+        }
+
+        return {
+            status: "success",
+            message:
+                "A new verification link has been sent to your email. Please check your inbox and spam folder.",
+        };
+    } catch (error) {
+        const errorMessage =
+            error instanceof Error ? error.message : "An unexpected error occurred";
+        console.error("Error in resendVerificationEmail:", errorMessage);
+        return {
+            status: "error",
+            message: errorMessage,
+        };
     }
 }
 
