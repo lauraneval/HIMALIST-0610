@@ -167,8 +167,39 @@ export async function getAnimeRecommendations(
             // a) Simple Sequel Check (based on name)
             // Extract a base name (e.g., "InuYasha" from "InuYasha Movie 2")
             // This is basic and might need refinement based on your naming conventions
-            const baseNameMatch = anime.name.match(/^([a-zA-Z0-9\s:'\-]+?)(?:\s*(?:Movie|Season|Part|OVA|Special|II|III|IV|V|\d+|$))/i);
-            const baseName = baseNameMatch ? baseNameMatch[1].trim() : anime.name.trim();
+            // --- PERBAIKAN KEAMANAN (ReDoS Fix) ---
+            // 1. Batasi panjang input sebelum regex (misal max 100 karakter)
+            //    Ini mencegah regex memproses string yang sangat panjang
+            const safeName = anime.name.slice(0, 100); 
+
+            // 2. Gunakan Regex yang lebih sederhana dan aman
+            //    Kita cari kata kunci pemisah sequel, lalu ambil bagian sebelumnya.
+            //    Menghindari nested quantifiers yang kompleks.
+            
+            // Daftar kata kunci sequel/season
+            const sequelKeywords = ["Movie", "Season", "Part", "OVA", "Special", "II", "III", "IV", "V"];
+            let baseName = safeName;
+
+            // Cek apakah judul mengandung kata kunci sequel
+            // Kita gunakan split sederhana alih-alih regex kompleks untuk ekstraksi utama
+            for (const keyword of sequelKeywords) {
+                // Case-insensitive check
+                const index = baseName.toLowerCase().indexOf(` ${keyword.toLowerCase()}`);
+                if (index !== -1) {
+                    baseName = baseName.substring(0, index);
+                    break; // Ambil potongan pertama saja
+                }
+            }
+            
+            // Fallback: Cek angka di akhir (misal "Naruto 2")
+            // Regex ini aman karena linear (tidak ada nested loop/backtracking parah)
+            const numberMatch = baseName.match(/^(.*?)\s+\d+$/);
+            if (numberMatch) {
+                baseName = numberMatch[1];
+            }
+
+            baseName = baseName.trim().toLowerCase();
+            // --- AKHIR PERBAIKAN ---
             if (includedSeriesNames.has(baseName.toLowerCase())) {
                 continue; // Skip if base name already included
             }
