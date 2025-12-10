@@ -169,9 +169,9 @@ export default function GalleryPage() {
         });
     };
 
-    const handlePageChange = () => {
+    const handlePageChange = (newPage: number) => {
         window.scrollTo({ top: 0, behavior: 'smooth' });
-        onPageChange(page, totalPages);
+        onPageChange(newPage, totalPages);
     };
 
     return (

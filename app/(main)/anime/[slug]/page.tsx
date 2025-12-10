@@ -30,23 +30,48 @@ export default function DetailAnime() {
                 return;
             }
 
+            const decodedSlug = decodeURIComponent(slug as string); // <-- FIX UTAMA
+
             setIsLoadingAnime(true);
             setAnimeList(null);
 
-            const { data: animeData, error: animeError } = await supabase
-                .from('anime')
-                .select('*, studio(*), genre(*)')
-                .eq('slug', slug as string)
-                .single();
+            try {
+                const { data: animeData, error: animeError } = await supabase
+                    .from('anime')
+                    .select('*, studio(*), genre(*)')
+                    .eq('slug', decodedSlug)  // <-- gunakan decoded
+                    .maybeSingle();
 
-            if (animeError) {
-                console.error('Error fetching anime:', animeError);
-                toast.error("Failed to load anime details.");
+                if (animeError) {
+                    console.error('Error fetching anime:', {
+                        message: animeError.message,
+                        code: animeError.code,
+                        details: animeError.details,
+                        hint: animeError.hint,
+                        slug: decodedSlug
+                    });
+                    toast.error("Failed to load anime details.");
+                    setAnimeList(null);
+                } else if (!animeData) {
+                    console.warn('Anime not found for slug:', decodedSlug);
+                    toast.error("Anime not found.");
+                    setAnimeList(null);
+                } else {
+                    const rawData = animeData as unknown as AnimeWithDetails;
+                    const transformedData: AnimeWithDetails = {
+                        ...rawData,
+                        studio: rawData.studio || null,
+                        genre: Array.isArray(rawData.genre) ? rawData.genre : []
+                    };
+                    setAnimeList(transformedData);
+                }
+            } catch (err) {
+                console.error('Unexpected error fetching anime:', err);
+                toast.error("An unexpected error occurred.");
                 setAnimeList(null);
-            } else {
-                setAnimeList(animeData);
+            } finally {
+                setIsLoadingAnime(false);
             }
-            setIsLoadingAnime(false);
         };
 
         fetchAnime();
