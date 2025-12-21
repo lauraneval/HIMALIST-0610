@@ -1,16 +1,26 @@
+// Mengimpor createClient untuk server side
 import { createClient } from '@/utils/supabase/server';
+// Mengimpor Link dan Image dari Next.js
 import Link from 'next/link';
 import Image from 'next/image';
+// Mengimpor tipe data
 import { AnimeWithDetails, SearchPageProps } from '@/lib/types';
 
+// Halaman Search (Server Component)
 export default async function SearchPage({ searchParams }: SearchPageProps) {
+    // Mengambil query dari parameter URL
     const query = typeof searchParams.q === 'string' ? searchParams.q.trim() : '';
 
+    // Inisialisasi hasil pencarian
     let searchResults: AnimeWithDetails[] = [];
+    // Variable error
     let fetchError: string | null = null;
 
+    // Jika query tidak kosong
     if (query) {
+        // Buat client supabase
         const supabase = await createClient();
+        // Query ke database
         const { data, error } = await supabase
             .from('anime')
             .select(`
@@ -18,10 +28,14 @@ export default async function SearchPage({ searchParams }: SearchPageProps) {
                 studio ( name ),
                 genre ( id, name )
             `)
+            // Case-insensitive search pada kolom name
             .ilike('name', `%${query}%`)
+            // Urutkan berdasarkan nama
             .order('name')
+            // Batasi 20 hasil
             .limit(20);
 
+        // Handle error
         if (error) {
             console.error("Search fetch error:", error);
             fetchError = "Sorry, couldn't fetch search results.";
@@ -31,24 +45,30 @@ export default async function SearchPage({ searchParams }: SearchPageProps) {
         }
     }
 
+    // Render halaman
     return (
         // Container Responsif: Padding px-4 di mobile, md:px-8 di desktop
         <div className="w-full max-w-[1400px] mx-auto py-8 px-4 md:px-8 text-foreground">
             
+            {/* Judul Halaman */}
             <h1 className="text-2xl md:text-3xl font-bold mb-6 text-center md:text-left">
                 Search Results {query ? `for "${query}"` : ''}
             </h1>
 
+            {/* Pesan jika query kosong */}
             {!query && (
                 <p className="text-muted-foreground text-center py-10">Please enter a search term in the navigation bar.</p>
             )}
 
+            {/* Pesan error */}
             {fetchError && (
                 <p className="text-destructive text-center py-10">{fetchError}</p>
             )}
 
+            {/* Hasil Pencarian */}
             {query && !fetchError && (
                 <>
+                    {/* State Kosong */}
                     {searchResults.length === 0 ? (
                         <p className="text-muted-foreground text-center py-10">No anime found matching your search.</p>
                     ) : (
@@ -58,6 +78,7 @@ export default async function SearchPage({ searchParams }: SearchPageProps) {
                         // md:grid-cols-4: Tablet/Laptop
                         // lg:grid-cols-5: Desktop Besar
                         <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-4">
+                            {/* Mapping hasil pencarian */}
                             {searchResults.map((anime) => (
                                 <Link 
                                     key={anime.id} 
@@ -97,6 +118,7 @@ export default async function SearchPage({ searchParams }: SearchPageProps) {
                                                     {g.name}
                                                 </span>
                                             ))}
+                                            {/* Indikator genre lebih banyak */}
                                             {anime.genre.length > 2 && (
                                                 <span className="text-[10px] text-muted-foreground">+{anime.genre.length - 2}</span>
                                             )}

@@ -1,15 +1,22 @@
+// Menandakan komponen ini dijalankan di sisi klien
 "use client"
 
+// Mengimpor React
 import * as React from "react"
+// Mengimpor primitif label dari Radix UI
 import * as LabelPrimitive from "@radix-ui/react-label"
+// Mengimpor cva dan VariantProps
 import { cva, type VariantProps } from "class-variance-authority"
 
+// Mengimpor utility cn
 import { cn } from "@/lib/utils"
 
+// Definisi varian label
 const labelVariants = cva(
   "text-sm font-medium leading-none peer-disabled:cursor-not-allowed peer-disabled:opacity-70"
 )
 
+// Komponen Label
 const Label = React.forwardRef<
   React.ElementRef<typeof LabelPrimitive.Root>,
   React.ComponentPropsWithoutRef<typeof LabelPrimitive.Root> &
@@ -23,4 +30,5 @@ const Label = React.forwardRef<
 ))
 Label.displayName = LabelPrimitive.Root.displayName
 
+// Ekspor komponen
 export { Label }

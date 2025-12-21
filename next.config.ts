@@ -1,7 +1,6 @@
 import type { NextConfig } from "next";
 
 // Definisi Content Security Policy (CSP)
-// PERBAIKAN: Menambahkan 'connect-src' untuk mengizinkan fetch data ke Supabase
 const ContentSecurityPolicy = `
   default-src 'self';
   script-src 'self' 'unsafe-eval' 'unsafe-inline';
@@ -22,14 +21,13 @@ const nextConfig: NextConfig = {
   // 1. Fix: Menghilangkan header "X-Powered-By: Next.js" (Low Risk ZAP)
   poweredByHeader: false,
 
-  // Konfigurasi Image Anda yang sudah ada
+  // Konfigurasi Image
   images: {
     remotePatterns: [
       { protocol: "https", hostname: "i.imgur.com" },
       { protocol: "https", hostname: "cdn.myanimelist.net" },
       { protocol: "https", hostname: "cdn-eu.anidb.net" },
       { protocol: "https", hostname: "wallpapercave.com" },
-      // Saya tambahkan Supabase juga untuk jaga-jaga jika nanti pakai storage user avatar
       { protocol: "https", hostname: "**.supabase.co" }, 
     ],
   },

@@ -1,193 +1,241 @@
+// Menandakan komponen ini dijalankan di sisi klien
 "use client";
 
-import { InsertAnimeFormProps } from "@/lib/types";
+// Mengimpor komponen-komponen Dialog dari ui library
 import { DialogClose, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "./ui/dialog";
+// Mengimpor komponen Label dari ui library
 import { Label } from "./ui/label";
+// Mengimpor komponen Input dari ui library
 import { Input } from "./ui/input";
-import { Checkbox } from "./ui/checkbox";
-import { Textarea } from "./ui/textarea";
+// Mengimpor komponen Button dari ui library
 import { Button } from "./ui/button";
-import { FormEvent, useState } from "react";
+// Mengimpor komponen Textarea dari ui library
+import { Textarea } from "./ui/textarea";
+// Mengimpor hooks dan komponen React
+import { FormEvent, useState, useEffect } from "react";
+// Mengimpor toast untuk notifikasi
 import { toast } from "sonner";
-import { Check, ChevronsUpDown } from "lucide-react";
-import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from "@/components/ui/command";
-import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
-import { handleAddAnime } from "@/actions/anime";
-import { cn } from "@/lib/utils";
+// Mengimpor server action handleInsertAnime
+import { handleInsertAnime } from "@/actions/anime";
+// Mengimpor tipe Genre dan Studio
+import type { Genre, Studio } from "@/lib/types";
+// Mengimpor komponen Checkbox
+import { Checkbox } from "./ui/checkbox";
+// Mengimpor komponen Select dan Item-nya
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "./ui/select";
+// Mengimpor library supabase client
+import { createClient } from "@/utils/supabase/client";
 
-export default function InsertAnimeForm({ studios, genres, onSuccess }: InsertAnimeFormProps){
+// Mendefinisikan props untuk komponen InsertAnimeForm
+interface InsertAnimeFormProps {
+    // Callback ketika operasi sukses
+    onSuccess: () => void;
+    // Daftar studio
+    studios: Studio[];
+    // Daftar genre
+    genres: Genre[];
+}
+
+// Komponen form untuk menambah anime baru
+export default function InsertAnimeForm({ onSuccess, studios, genres }: InsertAnimeFormProps) {
+    // State untuk status loading saat submit
     const [isSubmitting, setIsSubmitting] = useState(false);
-    const [studioOpen, setStudioOpen] = useState(false);
-    const [studioValue, setStudioValue] = useState("");
+    // State untuk menampilkan error validasi
+    const [errors, setErrors] = useState<string[]>([]);
+    // Inisialisasi client supabase
+    const supabase = createClient();
 
-    const handleSubmit = async (e: FormEvent<HTMLFormElement>) => {
-        e.preventDefault();
+    // Handler saat form disubmit
+    const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
+        // Mencegah reload halaman
+        event.preventDefault();
+        // Set status loading true
         setIsSubmitting(true);
-        
-        try {
-            const formData = new FormData(e.currentTarget);
-            const result = await handleAddAnime(formData);
+        // Reset pesan error
+        setErrors([]);
 
-            if (result.status === "error" || result.status === "warning") {
-                toast.error(result.message);
-            } else {
-                toast.success(result.message);
-                onSuccess();
-            }
-        } catch (error) {
-            toast.error("An unexpected error occurred");
-            console.error("Add anime error:", error);
-        } finally {
-            setIsSubmitting(false);
+        // Mengambil data form
+        const formData = new FormData(event.currentTarget);
+        
+        // Panggil server action handleInsertAnime
+        const result = await handleInsertAnime(formData);
+
+        // Jika ada error validasi field
+        if (result.errors) {
+            // Set error field ke state
+            setErrors(Object.values(result.errors).flat());
+            // Tampilkan error umum
+            toast.error("Please check the form for errors");
+        // Jika ada pesan error umum
+        } else if (result.message && result.status === "error") {
+            // Tampilkan pesan error
+            toast.error(result.message);
+        // Jika sukses
+        } else {
+            // Tampilkan pesan sukses
+            toast.success("Anime added successfully");
+            // Panggil callback onSuccess
+            onSuccess();
+        // Menutup blok if-else
         }
+        
+        // Set status loading false
+        setIsSubmitting(false);
+    // Menutup fungsi handleSubmit
     };
 
+    // Render komponen
     return (
-        // PERBAIKAN: Layout Responsif untuk Dialog
-        <DialogContent className="w-full max-w-[calc(100vw-2rem)] sm:max-w-lg bg-[#1e1e1e] border border-muted text-foreground p-4 sm:p-6 rounded-lg max-h-[90vh] flex flex-col">
-            <DialogHeader className="text-left">
-                <DialogTitle className="text-lg sm:text-xl text-center md:text-left xl:text-left">Add Anime</DialogTitle>
-                <DialogDescription className="text-sm text-muted-foreground text-center md:text-left xl:text-left">
-                    Insert new anime details below
-                </DialogDescription>
-            </DialogHeader>
-            
-            {/* Container Scrollable untuk konten form */}
-            <div className="flex-1 overflow-y-auto pr-2 -mr-2 py-2">
-                <form onSubmit={handleSubmit} className="space-y-4">
-                    <div className="grid w-full gap-1.5">
-                        <Label htmlFor="name">Name</Label>
-                        <Input 
-                            id="name" 
-                            name="name" 
-                            placeholder="Anime name" 
-                            required 
-                            disabled={isSubmitting}
-                            className="bg-[#1e1e1e] border-muted" 
-                        />
+        // Konten Dialog
+        <DialogContent className="w-full max-w-[calc(100vw-2rem)] sm:max-w-2xl max-h-[90vh] overflow-y-auto bg-[#1e1e1e] border border-muted text-foreground p-6 rounded-lg">
+            // Form element dengan handler submit
+            <form onSubmit={handleSubmit} className="space-y-4">
+                // Header Dialog
+                <DialogHeader className="text-left">
+                    // Judul Dialog
+                    <DialogTitle className="text-lg sm:text-xl font-semibold">Add Anime</DialogTitle>
+                    // Deskripsi Dialog
+                    <DialogDescription className="text-sm text-muted-foreground">
+                        Insert new anime details. Click save when you're done.
+                    </DialogDescription>
+                </DialogHeader>
+
+                // Tampilkan list error jika ada
+                {errors.length > 0 && (
+                    <div className="bg-destructive/10 text-destructive text-sm p-3 rounded-md">
+                        <ul className="list-disc pl-5 space-y-1">
+                            {errors.map((error, index) => (
+                                <li key={index}>{error}</li>
+                            ))}
+                        </ul>
                     </div>
-                    
-                    <div className="grid w-full gap-1.5">
-                        <Label>Studio</Label>
-                        <Popover open={studioOpen} onOpenChange={setStudioOpen}>
-                            <PopoverTrigger asChild>
-                                <Button
-                                    variant="outline"
-                                    role="combobox"
-                                    aria-expanded={studioOpen}
-                                    className="w-full justify-between bg-[#1e1e1e] border-muted text-foreground hover:bg-muted hover:text-foreground"
-                                    disabled={isSubmitting}
-                                >
-                                    {studioValue
-                                        ? studios.find((s) => s.id.toString() === studioValue)?.name
-                                        : "Select or type studio..."}
-                                    <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
-                                </Button>
-                            </PopoverTrigger>
-                            <PopoverContent className="w-[--radix-popover-trigger-width] p-0 bg-[#1e1e1e] border-muted">
-                                <Command className="bg-transparent">
-                                    <CommandInput placeholder="Search studio..." className="text-foreground placeholder:text-muted-foreground" onValueChange={(search) => {
-                                        if (!studios.some(s => s.name.toLowerCase() === search.toLowerCase())) {
-                                            setStudioValue("");
-                                        }
-                                    }}/>
-                                    <CommandList>
-                                        <CommandEmpty>No studio found</CommandEmpty>
-                                        <CommandGroup>
-                                            {studios.map((s) => (
-                                                <CommandItem
-                                                    key={s.id}
-                                                    value={s.name}
-                                                    onSelect={(currentName) => {
-                                                        const selectedStudio = studios.find(
-                                                            (studio) => studio.name.toLowerCase() === currentName.toLowerCase()
-                                                        );
-                                                        if (selectedStudio) {
-                                                            const selectedId = selectedStudio.id.toString();
-                                                            setStudioValue(selectedId === studioValue ? "" : selectedId);
-                                                        }
-                                                        setStudioOpen(false);
-                                                    }}
-                                                    className="cursor-pointer hover:bg-muted aria-selected:bg-muted text-foreground"
-                                                >
-                                                    <Check
-                                                        className={cn(
-                                                            "mr-2 h-4 w-4",
-                                                            studioValue === s.id.toString() ? "opacity-100" : "opacity-0"
-                                                        )}
-                                                    />
-                                                    {s.name}
-                                                </CommandItem>
-                                            ))}
-                                        </CommandGroup>
-                                    </CommandList>
-                                </Command>
-                            </PopoverContent>
-                        </Popover>
-                        <input type="hidden" name="studio_id" value={studioValue} required />
+                // Menutup blok error
+                )}
+
+                // Grid layout untuk input fields
+                <div className="grid gap-4 py-4">
+                    {/* Input Title */}
+                    <div className="grid grid-cols-1 sm:grid-cols-4 items-center gap-2 sm:gap-4">
+                        <Label htmlFor="title" className="sm:text-right">Title</Label>
+                        <Input id="title" name="title" className="col-span-1 sm:col-span-3 bg-background" required />
                     </div>
 
-                    <div className="grid w-full gap-1.5">
-                        <Label>Genre</Label>
-                        {/* Grid Genre Responsif: 2 kolom di HP, 3 di Desktop */}
-                        <div className="grid grid-cols-2 sm:grid-cols-3 gap-2 max-h-32 overflow-y-auto rounded-md border border-muted p-3 bg-[#1e1e1e]">
-                            {genres?.map((g) => (
-                                <div key={g.id} className="flex items-center space-x-2 p-1 rounded hover:bg-muted/10">
-                                    <Checkbox
-                                        id={`genre-${g.id}`}
-                                        name="genre_ids"
-                                        value={g.id.toString()}
-                                        disabled={isSubmitting}
-                                        className="border-muted data-[state=checked]:bg-secondary data-[state=checked]:border-secondary"
-                                    />
-                                    <Label htmlFor={`genre-${g.id}`} className="font-normal text-sm cursor-pointer flex-1">
-                                        {g.name}
+                    {/* Input Synopsis */}
+                    <div className="grid grid-cols-1 sm:grid-cols-4 items-start gap-2 sm:gap-4">
+                        <Label htmlFor="synopsis" className="sm:text-right pt-2">Synopsis</Label>
+                        <Textarea id="synopsis" name="synopsis" className="col-span-1 sm:col-span-3 bg-background min-h-[100px]" required />
+                    </div>
+
+                    {/* Input Image URL */}
+                    <div className="grid grid-cols-1 sm:grid-cols-4 items-center gap-2 sm:gap-4">
+                        <Label htmlFor="image_url" className="sm:text-right">Image URL</Label>
+                        <Input id="image_url" name="image_url" type="url" className="col-span-1 sm:col-span-3 bg-background" placeholder="https://..." />
+                    </div>
+                    
+                    {/* Input Trailer URL */}
+                    <div className="grid grid-cols-1 sm:grid-cols-4 items-center gap-2 sm:gap-4">
+                        <Label htmlFor="trailer_url" className="sm:text-right">Trailer URL</Label>
+                        <Input id="trailer_url" name="trailer_url" type="url" className="col-span-1 sm:col-span-3 bg-background" placeholder="https://youtube.com/..." />
+                    </div>
+
+                    {/* Grid dua kolom untuk detail numerik */}
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 sm:ml-[25%]">
+                        {/* Input Score */}
+                        <div className="space-y-2">
+                            <Label htmlFor="score">Score</Label>
+                            <Input id="score" name="score" type="number" step="0.01" min="0" max="10" className="bg-background" required />
+                        </div>
+                        {/* Input Popularity */}
+                        <div className="space-y-2">
+                            <Label htmlFor="popularity">Popularity</Label>
+                            <Input id="popularity" name="popularity" type="number" min="0" className="bg-background" required />
+                        </div>
+                        {/* Input Episodes */}
+                        <div className="space-y-2">
+                            <Label htmlFor="episodes">Episodes</Label>
+                            <Input id="episodes" name="episodes" type="number" min="0" className="bg-background" />
+                        </div>
+                        {/* Input Duration */}
+                        <div className="space-y-2">
+                            <Label htmlFor="duration">Duration</Label>
+                            <Input id="duration" name="duration" className="bg-background" placeholder="e.g. 24 min per ep" />
+                        </div>
+                    </div>
+
+                    {/* Input Year */}
+                    <div className="grid grid-cols-1 sm:grid-cols-4 items-center gap-2 sm:gap-4">
+                        <Label htmlFor="year" className="sm:text-right">Year</Label>
+                        <Input id="year" name="year" type="number" min="1900" max="2100" className="col-span-1 sm:col-span-3 bg-background" />
+                    </div>
+
+                    {/* Input Season */}
+                    <div className="grid grid-cols-1 sm:grid-cols-4 items-center gap-2 sm:gap-4">
+                        <Label htmlFor="season" className="sm:text-right">Season</Label>
+                        <Select name="season">
+                            <SelectTrigger className="col-span-1 sm:col-span-3 bg-background">
+                                <SelectValue placeholder="Select season" />
+                            </SelectTrigger>
+                            <SelectContent>
+                                <SelectItem value="Spring">Spring</SelectItem>
+                                <SelectItem value="Summer">Summer</SelectItem>
+                                <SelectItem value="Fall">Fall</SelectItem>
+                                <SelectItem value="Winter">Winter</SelectItem>
+                            </SelectContent>
+                        </Select>
+                    </div>
+
+                    {/* Input Studio */}
+                    <div className="grid grid-cols-1 sm:grid-cols-4 items-center gap-2 sm:gap-4">
+                        <Label htmlFor="studio_id" className="sm:text-right">Studio</Label>
+                        <Select name="studio_id">
+                            <SelectTrigger className="col-span-1 sm:col-span-3 bg-background">
+                                <SelectValue placeholder="Select studio" />
+                            </SelectTrigger>
+                            <SelectContent>
+                                {studios.map((studio) => (
+                                    <SelectItem key={studio.id} value={studio.id.toString()}>
+                                        {studio.name}
+                                    </SelectItem>
+                                ))}
+                            </SelectContent>
+                        </Select>
+                    </div>
+
+                    {/* Input Genres */}
+                    <div className="grid grid-cols-1 sm:grid-cols-4 items-start gap-2 sm:gap-4">
+                        <Label className="sm:text-right pt-2">Genres</Label>
+                        <div className="col-span-1 sm:col-span-3 grid grid-cols-2 sm:grid-cols-3 gap-2 p-4 border rounded-md bg-background max-h-[200px] overflow-y-auto">
+                            {genres.map((genre) => (
+                                <div key={genre.id} className="flex items-center space-x-2">
+                                    <Checkbox id={`genre-${genre.id}`} name="genre_ids" value={genre.id.toString()} />
+                                    <Label htmlFor={`genre-${genre.id}`} className="text-sm font-normal cursor-pointer">
+                                        {genre.name}
                                     </Label>
                                 </div>
                             ))}
                         </div>
                     </div>
+                // Menutup div grid utama
+                </div>
 
-                    <div className="grid w-full gap-1.5">
-                        <Label htmlFor="image">Image URL</Label>
-                        <Input id="image" name="image" placeholder="https://..." disabled={isSubmitting} className="bg-[#1e1e1e] border-muted"/>
-                    </div>
-
-                    <div className="grid w-full gap-1.5">
-                        <Label htmlFor="description">Description</Label>
-                        <Textarea 
-                            id="description" 
-                            name="description" 
-                            placeholder="Synopsis..." 
-                            required 
-                            className="resize-none h-24 sm:h-32 bg-[#1e1e1e] border-muted" 
-                            disabled={isSubmitting}
-                        />
-                    </div>
-                    
-                    {/* Footer Pindah ke dalam form agar layout flow benar */}
-                    <DialogFooter className="gap-2 sm:gap-0 flex-col sm:flex-row mt-4 pt-2">
-                        <DialogClose asChild>
-                            <Button
-                                type="button"
-                                variant="outline"
-                                className="w-full sm:w-auto cursor-pointer border border-secondary hover:bg-muted-foreground hover:text-background hover:border-foreground text-foreground"
-                                disabled={isSubmitting}
-                            >
-                                Cancel
-                            </Button>
-                        </DialogClose>
-                        <Button 
-                            type="submit" 
-                            variant="secondary" 
-                            className="w-full sm:w-auto cursor-pointer hover:bg-secondary-hover text-foreground" 
-                            disabled={isSubmitting}
-                        >
-                            {isSubmitting ? "Adding..." : "Add Anime"}
+                // Footer Dialog dengan tombol aksi
+                <DialogFooter className="flex-col sm:flex-row gap-2">
+                    {/* Tombol Cancel */}
+                    <DialogClose asChild>
+                        <Button type="button" variant="outline" disabled={isSubmitting}>
+                            Cancel
                         </Button>
-                    </DialogFooter>
-                </form>
-            </div>
+                    </DialogClose>
+                    {/* Tombol Submit */}
+                    <Button type="submit" variant="secondary" disabled={isSubmitting}>
+                        {isSubmitting ? "Adding..." : "Add Anime"}
+                    </Button>
+                </DialogFooter>
+            // Menutup form
+            </form>
+        // Menutup DialogContent
         </DialogContent>
+    // Menutup return
     );
+// Menutup fungsi InsertAnimeForm
 }

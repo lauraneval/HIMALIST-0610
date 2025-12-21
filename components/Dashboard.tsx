@@ -1,24 +1,39 @@
+// Menandakan komponen ini dijalankan di sisi klien
 "use client";
 
+// Mengimpor fungsi createClient untuk Supabase client-side
 import { createClient } from "@/utils/supabase/client";
+// Mengimpor React, useEffect, dan useState
 import React, { useEffect, useState } from "react";
+// Mengimpor komponen Card dan sub-komponennya dari ui library
 import { Card, CardContent, CardFooter } from "./ui/card";
+// Mengimpor komponen Image dari Next.js untuk optimasi gambar
 import Image from "next/image";
+// Mengimpor tipe-tipe data anime
 import { AnimeWithDetails, RecommendedAnime } from "@/lib/types";
+// Mengimpor komponen Button
 import { Button } from "./ui/button";
+// Mengimpor Link untuk navigasi
 import Link from "next/link";
+// Mengimpor server action untuk mendapatkan rekomendasi anime
 import { getAnimeRecommendations } from "@/actions/recommendation";
+// Mengimpor hook kustom useAuth untuk data autentikasi
 import { useAuth } from "@/app/hooks/useAuth";
 
+// Komponen HeroSection untuk bagian atas dashboard
 const HeroSection = () => (
+    // Container utama Hero dengan tinggi responsif dan background image
     <div className="relative w-full h-[60vh] md:h-[70vh] rounded-lg overflow-hidden mb-12 shadow-2xl">
+        {/* Layer background image dengan animasi pan */}
         <div
             className="absolute inset-0 bg-secondary bg-cover bg-center bg-no-repeat animate-bg-pan"
             style={{ backgroundImage: "url('/hero.png')" }}
         >
+            {/* Overlay gelap transparan */}
             <div className="absolute inset-0 bg-black/30"></div>
         </div>
 
+        {/* Teks dekoratif vertikal di sisi kanan */}
         <div className="absolute top-1/2 right-4 md:right-8 transform -translate-y-1/2 rotate-180 origin-center animate-slide-in-right">
             <h1
                 className="text-4xl md:text-6xl font-black text-foreground opacity-80"
@@ -28,14 +43,18 @@ const HeroSection = () => (
             </h1>
         </div>
 
+        {/* Konten teks utama Hero */}
         <div className="relative z-10 flex flex-col justify-end h-full p-6 md:p-10 lg:p-16">
             <div className="max-w-xl text-foreground animate-fade-in-up">
+                {/* Judul utama */}
                 <h1 className="text-4xl md:text-5xl lg:text-6xl font-bold mb-4 leading-tight">
                     Search Anime <br /> with your own taste!
                 </h1>
+                {/* Subjudul/Deskripsi */}
                 <p className="text-lg md:text-xl text-orange-100 mb-8 max-w-md">
                     Designed to Help You Search any anime with your own preferences.
                 </p>
+                {/* Tombol CTA (Call to Action) */}
                 <Link href="/gallery">
                     <Button
                         size="lg"
@@ -47,6 +66,7 @@ const HeroSection = () => (
             </div>
         </div>
 
+        {/* Styling CSS lokal untuk animasi */}
         <style>{`
             @keyframes fadeInUp {
                 from { opacity: 0; transform: translateY(20px); }
@@ -81,125 +101,173 @@ const HeroSection = () => (
                 animation: bgPan 15s linear infinite alternate;
             }
         `}</style>
+    {/* Menutup div HeroSection */}
     </div>
+// Menutup definisi HeroSection
 );
 
+// Komponen utama Dashboard
 export default function Dashboard() {
+    // Mengambil data user dari hook useAuth
     const { user } = useAuth();
+    // State untuk daftar anime terbaru
     const [recentAnimeList, setRecentAnimeList] = useState<AnimeWithDetails[]>([]);
+    // State untuk daftar rekomendasi anime
     const [recommendedAnimeList, setRecommendedAnimeList] = useState<RecommendedAnime[]>([]);
+    // State loading untuk anime terbaru
     const [isLoadingRecent, setIsLoadingRecent] = useState(true);
+    // State loading untuk rekomendasi
     const [isLoadingRecs, setIsLoadingRecs] = useState(true);
+    // State pesan status rekomendasi
     const [recMessage, setRecMessage] = useState("");
 
+    // Effect untuk mengambil anime terbaru saat komponen mount
     useEffect(() => {
+        // Set loading true
         setIsLoadingRecent(true);
+        // Fungsi fetch anime terbaru
         const fetchAnime = async () => {
             try {
+                // Query ke Supabase tabel 'anime'
                 const { data, error } = await createClient()
                     .from('anime')
+                    // Select semua kolom beserta relasi studio dan genre
                     .select('*, studio(*), genre(*)')
+                    // Urutkan berdasarkan tanggal dibuat (terbaru)
                     .order('created_at', { ascending: false })
+                    // Batasi 12 item
                     .limit(12);
 
+                // Jika error, log error
                 if (error) {
                     console.error('Error fetching anime:', error);
+                // Jika sukses, update state
                 } else {
                     setRecentAnimeList(data || []);
+                // Menutup blok if-else
                 }
+            // Tangkap error tak terduga
             } catch (error) {
                 console.error('Unexpected error fetching anime:', error);
+            // Finally, set loading false
             } finally {
                 setIsLoadingRecent(false);
+            // Menutup blok try-catch-finally
             }
+        // Menutup fungsi fetchAnime
         };
 
+        // Panggil fungsi fetchAnime
         fetchAnime();
+    // Menutup useEffect
     }, []);
 
+    // Effect untuk mengambil rekomendasi anime jika user login
     useEffect(() => {
+        // Fungsi fetch rekomendasi
         const fetchRecommendations = async () => {
+            // Cek jika user ada
             if (user) {
+                // Set loading true
                 setIsLoadingRecs(true);
+                // Reset pesan
                 setRecMessage("");
-
                 try {
-                    const result = await getAnimeRecommendations(user.id, 12);
-
-                    if (result.status === "success" || result.status === "warning") {
-                        setRecommendedAnimeList(result.recommendations as RecommendedAnime[]);
-                        if (result.recommendations.length === 0) {
-                            setRecMessage(result.message || "No recommendations yet. Watch more anime!");
+                    // Panggil server action getAnimeRecommendations
+                    const res = await getAnimeRecommendations(user.id);
+                    // Jika status sukses
+                    if (res.status === 'success') {
+                        // Update state rekomendasi
+                        setRecommendedAnimeList(res.recommendations || []);
+                        // Jika list kosong, tampilkan pesan
+                        if (!res.recommendations || res.recommendations.length === 0) {
+                            setRecMessage(res.message || "No recommendations available yet.");
+                        // Menutup blok if kosong
                         }
+                    // Jika status selain sukses (error/warning)
                     } else {
-                        console.error("Recommendation fetch error:", result.message);
-                        setRecMessage("Could not load recommendations.");
-                        setRecommendedAnimeList([]);
+                        console.error("Error fetching recommendations:", res.message);
+                        setRecMessage(res.message);
+                    // Menutup blok if-else status
                     }
-                } catch (error) {
-                    console.error("Unexpected error fetching recommendations:", error);
-                    setRecMessage("Could not load recommendations.");
-                    setRecommendedAnimeList([]);
+                // Tangkap error
+                } catch (err) {
+                    console.error("Failed to fetch recommendations", err);
+                    setRecMessage("Failed to load recommendations.");
+                // Finally set loading false
                 } finally {
                     setIsLoadingRecs(false);
+                // Menutup blok try-catch-finally
                 }
+            // Jika user tidak login
             } else {
+                // Kosongkan list dan set pesan login
                 setRecommendedAnimeList([]);
+                setRecMessage("Please login to see personalized recommendations.");
                 setIsLoadingRecs(false);
-                setRecMessage("Login to see personalized recommendations!");
+            // Menutup blok if-else user
             }
+        // Menutup fungsi fetchRecommendations
         };
 
+        // Panggil fungsi fetchRecommendations
         fetchRecommendations();
+    // Dependency array: jalankan ulang jika user berubah
     }, [user]);
 
+    // Render komponen Dashboard
     return (
-        <div className="container mx-auto text-foreground">
+        // Container utama
+        <div className="container mx-auto py-8 px-4 sm:px-6 lg:px-8">
+            {/* Bagian Hero */}
             <HeroSection />
+            
+            {/* Section Anime Terbaru */}
             <section className="mb-12">
-                <h2 className="text-3xl font-bold mb-8 text-center text-foreground">Recently Added Anime</h2>
-
-                {isLoadingRecent && <p className="text-center text-muted-foreground">Loading anime...</p>}
-
-                {!isLoadingRecent && recentAnimeList.length > 0 && (
-                    <div className="grid grid-cols-3 gap-3 sm:grid-cols-4 md:grid-cols-3 lg:grid-cols-4">
+                <div className="flex justify-between items-center mb-6">
+                    <h2 className="text-3xl font-bold text-foreground">Recent Added Anime</h2>
+                    <Link href="/gallery" className="text-secondary hover:text-secondary-hover text-sm font-medium hover:underline">
+                        View All
+                    </Link>
+                </div>
+                
+                {/* Tampilan Loading */}
+                {isLoadingRecent ? (
+                    <p className="text-center text-muted-foreground">Loading recent anime...</p>
+                ) : (
+                    // Grid Layout untuk kartu anime
+                    <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 gap-4"> 
+                        {/* Mapping data anime terbaru */}
                         {recentAnimeList.map((anime) => (
                             <Card
                                 key={anime.id}
-                                className="
-                                    w-full flex flex-col rounded-lg text-foreground overflow-hidden
-
-                                    /* MOBILE */
-                                    bg-transparent border-transparent shadow-none
-
-                                    /* DESKTOP */
-                                    md:bg-[#2a2a2a] md:border md:border-muted md:shadow-sm
-                                "
+                                className="group flex flex-col justify-between bg-[#2a2a2a] border border-muted rounded-lg text-foreground hover:scale-[1.03] transition-transform duration-300 shadow-lg overflow-hidden h-full"
                             >
+                                {/* Konten Kartu */}
                                 <CardContent className="p-0 flex flex-col flex-grow">
-                                    <Link
-                                        href={`/anime/${anime.slug || anime.id}`}
-                                        className="block relative w-full aspect-[2/3]"
-                                        >
+                                    {/* Link Gambar Anime */}
+                                    <Link href={`/anime/${anime.slug || anime.id}`} className="block relative w-full aspect-[2/3] overflow-hidden">
                                         <Image
                                             src={anime.image || '/placeholder.png'}
                                             alt={anime.name}
                                             fill
-                                            className="object-cover"
+                                            sizes="(max-width: 640px) 50vw, (max-width: 1024px) 33vw, 16.6vw"
+                                            className="object-cover transition-transform duration-500 group-hover:scale-110"
                                         />
+                                        {/* Overlay gradient saat hover */}
+                                        <div className="absolute inset-0 bg-gradient-to-t from-black/70 via-black/20 to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-300 flex items-end justify-center pb-4">
+                                            <span className="text-white font-semibold text-sm px-2 py-1 bg-secondary rounded-md shadow-md transform translate-y-4 group-hover:translate-y-0 transition-transform duration-300">
+                                                View Details
+                                            </span>
+                                        </div>
                                     </Link>
-
-                                    <div className="p-2 md:p-4 flex flex-col flex-grow">
-                                        <h4 className="font-semibold text-sm md:text-md mb-1 line-clamp-2 leading-tight">
-                                            <Link
-                                                href={`/anime/${anime.slug || anime.id}`}
-                                                className="block md:hidden"
-                                            >
-                                                {anime.name}
-                                            </Link>
+                                    
+                                    {/* Info Anime */}
+                                    <div className="p-3 flex flex-col flex-grow">
+                                        <h4 className="font-bold text-sm mb-1 line-clamp-2 leading-tight group-hover:text-secondary transition-colors">
+                                            {anime.name}
                                         </h4>
-
-                                        {/* Studio → hidden on mobile */}
+                                        {/* Studio name → hidden on mobile */}
                                         <p className="text-xs text-muted-foreground mb-2 hidden md:block">
                                             {anime.studio?.name || 'Unknown Studio'}
                                         </p>
@@ -217,12 +285,13 @@ export default function Dashboard() {
                                             ))
                                             ) : (
                                             <span className="text-xs text-muted-foreground italic">No Genre</span>
+                                            // Menutup blok if-else genre
                                             )}
                                         </div>
                                     </div>
                                 </CardContent>
 
-                                {/* View Details → hidden on mobile */}
+                                {/* View Details Button → hidden on mobile */}
                                 <CardFooter className="p-3 border-t border-muted hidden md:block">
                                     <Link href={`/anime/${anime.slug || anime.id}`} className="w-full">
                                     <Button
@@ -234,15 +303,22 @@ export default function Dashboard() {
                                     </Link>
                                 </CardFooter>
                             </Card>
+                        // Menutup map
                         ))}
                     </div>
+                // Menutup kondisi isLoadingRecent
                 )}
+                {/* Pesan jika tidak ada anime */}
                 {!isLoadingRecent && recentAnimeList.length === 0 && (
                     <p className="text-center text-muted-foreground">No anime found</p>
+                // Menutup blok kondisi empty list
                 )}
             </section>
+            
+            {/* Section Rekomendasi */}
             <section className="mb-12">
                 <h2 className="text-3xl font-bold mb-8 text-center text-foreground">Recommended For You</h2>
+                {/* Kondisional rendering berdasarkan loading dan status user */}
                 {isLoadingRecs ? (
                     <p className="text-center text-muted-foreground">Loading recommendations...</p>
                 ) : !user ? (
@@ -250,7 +326,9 @@ export default function Dashboard() {
                 ) : recommendedAnimeList.length === 0 ? (
                     <p className="text-center text-muted-foreground">{recMessage}</p>
                 ) : (
+                    // Grid layout untuk rekomendasi
                     <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 gap-4"> 
+                        {/* Mapping list rekomendasi */}
                         {recommendedAnimeList.map((anime) => (
                             <Card
                                 key={anime.id}
@@ -277,10 +355,14 @@ export default function Dashboard() {
                                     </div>
                                 </CardContent>
                             </Card>
+                        // Menutup map
                         ))}
                     </div>
+                // Menutup blok if-else rekomendasi
                 )}
             </section>
         </div>
+    // Menutup return Dashboard
     );
+// Menutup fungsi Dashboard
 }

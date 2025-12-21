@@ -1,31 +1,54 @@
+// Menandakan komponen ini dijalankan di sisi klien
 "use client";
 
+// Mengimpor tipe props
 import { UpdateAnimeFormProps } from "@/lib/types";
+// Mengimpor komponen Dialog UI
 import { DialogClose, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "./ui/dialog";
+// Mengimpor komponen Label UI
 import { Label } from "./ui/label";
+// Mengimpor komponen Input UI
 import { Input } from "./ui/input";
+// Mengimpor komponen Checkbox UI
 import { Checkbox } from "./ui/checkbox";
+// Mengimpor komponen Textarea UI
 import { Textarea } from "./ui/textarea";
+// Mengimpor komponen Button UI
 import { Button } from "./ui/button";
+// Mengimpor FormEvent dan hooks React
 import { FormEvent, useState } from "react";
+// Mengimpor toast notification
 import { toast } from "sonner";
+// Mengimpor icon
 import { Check, ChevronsUpDown } from "lucide-react";
+// Mengimpor komponen Command UI untuk autocomplete
 import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from "@/components/ui/command";
+// Mengimpor komponen Popover UI
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+// Mengimpor server action update anime
 import { handleUpdateAnime } from "@/actions/anime";
+// Mengimpor utility cn
 import { cn } from "@/lib/utils";
 
+// Komponen form update anime
 export default function UpdateAnimeForm({ anime, studios, genres, onSuccess }: UpdateAnimeFormProps){
+    // State untuk status loading submit
     const [isSubmitting, setIsSubmitting] = useState(false);
+    // State untuk status popover studio
     const [studioOpen, setStudioOpen] = useState(false);
+    // State untuk nilai studio yang dipilih (default dari prop anime)
     const [studioValue, setStudioValue] = useState(anime.studio?.id.toString() || ""); 
+    // State untuk genre yang dipilih (default dari prop anime)
     const [selectedGenreIds, setSelectedGenreIds] = useState<Set<string>>(
         new Set(anime.genre.map(g => g.id.toString()))
     );
 
+    // Handler perubahan checkbox genre
     const handleGenreChange = (genreId: string) => {
         setSelectedGenreIds(prev => {
+            // Buat set baru dari prev
             const next = new Set(prev);
+            // Toggle selection
             if (next.has(genreId)) {
                 next.delete(genreId);
             } else {
@@ -35,11 +58,15 @@ export default function UpdateAnimeForm({ anime, studios, genres, onSuccess }: U
         });
     };
 
+    // Handler submit form
     const handleSubmit = async (e: FormEvent<HTMLFormElement>) => {
+        // Prevent default submission
         e.preventDefault();
+        // Set loading true
         setIsSubmitting(true);
         
         try {
+            // Ambil data form
             const formData = new FormData(e.currentTarget);
             
             // Hapus genre_ids lama dan tambahkan yang baru dari state
@@ -48,22 +75,30 @@ export default function UpdateAnimeForm({ anime, studios, genres, onSuccess }: U
                 formData.append('genre_ids', id);
             });
 
+            // Panggil server action handleUpdateAnime
             const result = await handleUpdateAnime(formData);
 
+            // Handle response
             if (result.status === "error" || result.status === "warning") {
+                // Tampilkan error toast
                 toast.error(result.message);
             } else {
+                // Tampilkan success toast
                 toast.success(result.message);
+                // Panggil callback onSuccess
                 onSuccess();
             }
         } catch (error) {
+            // Handle unexpected error
             toast.error("An unexpected error occurred");
             console.error("Update anime error:", error);
         } finally {
+            // Reset loading state
             setIsSubmitting(false);
         }
     };
 
+    // Render komponen
     return (
         // PERBAIKAN RESPONSIF: Layout Dialog
         <DialogContent className="w-full max-w-[calc(100vw-2rem)] sm:max-w-lg bg-[#1e1e1e] border border-muted text-foreground p-4 sm:p-6 rounded-lg max-h-[90vh] flex flex-col">
@@ -80,6 +115,7 @@ export default function UpdateAnimeForm({ anime, studios, genres, onSuccess }: U
                     {/* Hidden ID */}
                     <input type="hidden" name="id" value={anime.id} />
                     
+                    {/* Field Nama Anime */}
                     <div className="grid w-full gap-1.5">
                         <Label htmlFor="name">New name</Label>
                         <Input 
@@ -93,6 +129,7 @@ export default function UpdateAnimeForm({ anime, studios, genres, onSuccess }: U
                         />
                     </div>
 
+                    {/* Field Pilih Studio (Combobox) */}
                     <div className="grid w-full gap-1.5">
                         <Label>Studio</Label>
                         <Popover open={studioOpen} onOpenChange={setStudioOpen}>
@@ -146,9 +183,11 @@ export default function UpdateAnimeForm({ anime, studios, genres, onSuccess }: U
                                 </Command>
                             </PopoverContent>
                         </Popover>
+                        {/* Hidden input untuk menyimpan value studio */}
                         <input type="hidden" name="studio_id" value={studioValue} required />
                     </div>
 
+                    {/* Field Pilih Genre (Checkbox Group) */}
                     <div className="grid w-full gap-1.5">
                         <Label>Genre</Label>
                         {/* Grid Genre Responsif */}
@@ -172,6 +211,7 @@ export default function UpdateAnimeForm({ anime, studios, genres, onSuccess }: U
                         </div>
                     </div>
                     
+                    {/* Field Image URL */}
                     <div className="grid w-full gap-1.5">
                         <Label htmlFor="image">Image URL</Label>
                         <Input 
@@ -184,6 +224,7 @@ export default function UpdateAnimeForm({ anime, studios, genres, onSuccess }: U
                         />
                     </div>
 
+                    {/* Field Description */}
                     <div className="grid w-full gap-1.5">
                         <Label htmlFor="description">Description</Label>
                         <Textarea 
@@ -199,6 +240,7 @@ export default function UpdateAnimeForm({ anime, studios, genres, onSuccess }: U
 
                     {/* Footer Responsif */}
                     <DialogFooter className="gap-2 sm:gap-0 flex-col sm:flex-row mt-4 pt-2">
+                        {/* Tombol Cancel */}
                         <DialogClose asChild>
                             <Button
                                 type="button"
@@ -209,6 +251,7 @@ export default function UpdateAnimeForm({ anime, studios, genres, onSuccess }: U
                                 Cancel
                             </Button>
                         </DialogClose>
+                        {/* Tombol Submit */}
                         <Button 
                             type="submit" 
                             variant="secondary" 

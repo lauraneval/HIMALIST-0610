@@ -1,7 +1,10 @@
+// Mengimpor React
 import * as React from "react"
 
+// Mengimpor utility cn
 import { cn } from "@/lib/utils"
 
+// Komponen Card (Wrapper utama)
 const Card = React.forwardRef<
   HTMLDivElement,
   React.HTMLAttributes<HTMLDivElement>
@@ -9,6 +12,7 @@ const Card = React.forwardRef<
   <div
     ref={ref}
     className={cn(
+      // Styling dasar: rounded border, background card color, shadow
       "rounded-xl border bg-card text-card-foreground shadow",
       className
     )}
@@ -17,6 +21,7 @@ const Card = React.forwardRef<
 ))
 Card.displayName = "Card"
 
+// Komponen CardHeader
 const CardHeader = React.forwardRef<
   HTMLDivElement,
   React.HTMLAttributes<HTMLDivElement>
@@ -29,6 +34,7 @@ const CardHeader = React.forwardRef<
 ))
 CardHeader.displayName = "CardHeader"
 
+// Komponen CardTitle
 const CardTitle = React.forwardRef<
   HTMLDivElement,
   React.HTMLAttributes<HTMLDivElement>
@@ -41,6 +47,7 @@ const CardTitle = React.forwardRef<
 ))
 CardTitle.displayName = "CardTitle"
 
+// Komponen CardDescription
 const CardDescription = React.forwardRef<
   HTMLDivElement,
   React.HTMLAttributes<HTMLDivElement>
@@ -53,6 +60,7 @@ const CardDescription = React.forwardRef<
 ))
 CardDescription.displayName = "CardDescription"
 
+// Komponen CardContent (Isi utama)
 const CardContent = React.forwardRef<
   HTMLDivElement,
   React.HTMLAttributes<HTMLDivElement>
@@ -61,6 +69,7 @@ const CardContent = React.forwardRef<
 ))
 CardContent.displayName = "CardContent"
 
+// Komponen CardFooter (Bagian bawah)
 const CardFooter = React.forwardRef<
   HTMLDivElement,
   React.HTMLAttributes<HTMLDivElement>
@@ -73,4 +82,5 @@ const CardFooter = React.forwardRef<
 ))
 CardFooter.displayName = "CardFooter"
 
+// Ekspor semua komponen Card
 export { Card, CardHeader, CardFooter, CardTitle, CardDescription, CardContent }

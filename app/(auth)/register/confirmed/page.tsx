@@ -1,11 +1,18 @@
+// Mengimpor komponen Button
 import { Button } from "@/components/ui/button";
+// Mengimpor Link dari Next.js
 import Link from "next/link";
+// Mengimpor ikon CheckCircle
 import { CheckCircle } from "lucide-react";
 
+// Memaksa rendering dinamis
 export const dynamic = 'force-dynamic';
 
+// Halaman Konfirmasi Berhasil
 export default function ConfirmedPage() {
+  // Render halaman
   return (
+    // Container utama
     <div className="flex flex-col items-center justify-center min-h-[calc(100vh-80px)] text-center px-4 bg-[#1e1e1e]">
       
       {/* Wrapper Responsif */}
@@ -13,6 +20,7 @@ export default function ConfirmedPage() {
         
         {/* Ikon dengan Container */}
         <div className="mb-6 p-4 rounded-full bg-green-500/10 animate-in fade-in zoom-in duration-500">
+          {/* Ikon CheckCircle warna hijau */}
           <CheckCircle className="w-16 h-16 md:w-20 md:h-20 text-green-500" />
         </div>
 
@@ -31,7 +39,7 @@ export default function ConfirmedPage() {
           Your account has been successfully verified and is ready to use. You can now log in using your credentials.
         </p>
 
-        {/* Tombol */}
+        {/* Tombol Login */}
         <Link href="/login" className="w-full">
           <Button
             size="lg"
@@ -41,7 +49,11 @@ export default function ConfirmedPage() {
           </Button>
         </Link>
 
+      {/* Menutup div wrapper */}
       </div>
+    {/* Menutup div utama */}
     </div>
+  // Menutup return
   );
+// Menutup fungsi ConfirmedPage
 }
